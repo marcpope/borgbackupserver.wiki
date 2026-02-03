@@ -260,6 +260,164 @@ To restore BBS after complete server loss:
 
 See [[Server-Backup-and-Restore]] for detailed recovery procedures.
 
+## Restoring Repositories from S3
+
+BBS can restore Borg repositories directly from S3 storage when local data is lost, corrupted, or when you need to create a copy of an existing repository.
+
+### Repository Restore Options
+
+From the **Repository Detail Page**, you have two restore options:
+
+#### Replace Mode
+Overwrites the local repository with data from S3.
+
+**Use When**:
+- Local repository is corrupted or damaged
+- Server disk was replaced or reformatted
+- Sync got out of sync and you need to re-download
+
+**How It Works**:
+1. Clears local repository data
+2. Downloads entire repository from S3
+3. Imports manifest to restore file catalog (if available)
+4. Repository is ready to use
+
+#### Copy Mode
+Creates a **new repository** populated with data from S3.
+
+**Use When**:
+- Testing restore procedures without affecting the original
+- Creating a standby copy on a different server
+- Migrating backups to a new location
+- Verifying S3 backup integrity
+
+**How It Works**:
+1. Creates a new repository record with a custom name (default: `{original}-copy`)
+2. Creates the repository directory structure
+3. Downloads repository data from S3
+4. Imports manifest to populate file catalog
+5. New repository appears alongside the original
+
+### Performing an S3 Restore
+
+1. Navigate to **Clients** → Select a client
+2. Click on the repository you want to restore
+3. Scroll to the **S3 Offsite** section
+4. Choose your restore mode:
+   - **Replace**: Click "Restore (Replace)" and confirm
+   - **Copy**: Enter a name for the new repository, click "Restore (Copy)"
+5. The restore job is queued and runs via the scheduler
+6. Monitor progress on the **Queue** page
+
+### The Manifest System
+
+BBS uses a **manifest file** (`.bbs-manifest.json`) to enable fast recovery of file catalogs after S3 restore.
+
+#### What the Manifest Contains
+
+- Complete list of archives in the repository
+- Archive metadata (name, timestamp, size)
+- File catalog data (paths, sizes, modification times)
+- Repository configuration
+
+#### How It Works
+
+1. **During S3 Sync**: After each successful sync, BBS uploads a manifest alongside the repository data
+2. **During S3 Restore**: BBS downloads the manifest first
+3. **Fast Catalog Recovery**: If a manifest exists, the file catalog is populated instantly from manifest data
+4. **Fallback**: If no manifest exists (legacy backups or external repositories), BBS queues a `catalog_sync` job to rebuild the catalog by reading from borg directly
+
+#### Benefits
+
+- **Instant File Browser**: Restored repositories have a working file browser immediately
+- **No Slow Scans**: Avoids time-consuming `borg list` operations on large repositories
+- **Complete Metadata**: Preserves all archive information including file sizes and timestamps
+
+### Orphaned S3 Backups
+
+**Orphaned repositories** are backups that exist in S3 but have been deleted from the local server. BBS automatically detects these and offers one-click recovery.
+
+#### When Orphans Occur
+
+- Repository deleted locally but S3 data retained
+- Server rebuilt without restoring database
+- Accidental deletion of repository record
+- Migration between BBS installations
+
+#### Finding Orphaned Repositories
+
+1. Navigate to **Clients** → Select a client with S3 sync configured
+2. Scroll to the **S3 Offsite Backups (Orphaned)** section
+3. BBS lists all repositories found in S3 that don't exist locally
+
+#### Recovering an Orphaned Repository
+
+1. Locate the orphaned repository in the list
+2. Click **Restore from S3**
+3. BBS creates a new repository record
+4. Downloads the repository data from S3
+5. Imports manifest to restore file catalog
+6. Repository is fully restored and operational
+
+#### Orphan Detection Requirements
+
+- The client must have at least one backup plan with S3 sync enabled
+- S3 credentials must be valid and have ListBucket permission
+- The S3 bucket must be accessible from the BBS server
+
+### Restore Job Monitoring
+
+S3 restore jobs appear on the **Queue** page with type `s3_restore`.
+
+#### Progress Indicators
+
+- **Queued**: Waiting for scheduler to pick up
+- **Running**: Actively downloading from S3
+- **Completed**: Restore finished successfully
+- **Failed**: Error occurred (check error log)
+
+#### After Restore Completes
+
+1. **Manifest Import**: If a manifest was found, file catalog is immediately available
+2. **Catalog Sync**: If no manifest, a `catalog_sync` job is automatically queued
+3. **Cache Clear**: Borg cache is cleared to prevent "repository relocated" errors
+4. **Ready to Use**: Repository is available for browsing and restoring files
+
+### Disaster Recovery Workflow
+
+Complete workflow to recover from total server loss:
+
+1. **Install BBS** on new server
+   ```bash
+   sudo bash bbs-install
+   ```
+
+2. **Restore server backup** (if available in S3)
+   ```bash
+   rclone copy s3:bbs-backups/_server-backups/ /tmp/restore/
+   sudo /var/www/bbs/bin/bbs-restore /tmp/restore/bbs-backup-latest.tar.gz
+   ```
+   This restores your database with all clients, plans, and configurations.
+
+3. **Restore repositories from S3**
+   - Navigate to each client's detail page
+   - Orphaned repositories appear automatically
+   - Click "Restore from S3" for each repository
+   - Wait for restore jobs to complete
+
+4. **Verify restored data**
+   - Browse files in each repository
+   - Perform a test restore of critical files
+   - Verify archive counts match expectations
+
+### Best Practices for S3 Restore
+
+- **Test Regularly**: Periodically restore a repository to verify S3 backups are valid
+- **Monitor Manifests**: Manifests are uploaded after each S3 sync — ensure syncs complete successfully
+- **Keep Server Backups**: S3 server backup sync preserves your BBS database, making full disaster recovery possible
+- **Document Credentials**: Keep S3 credentials accessible (but secure) for disaster recovery scenarios
+- **Copy Mode First**: When unsure, use Copy mode to avoid overwriting potentially recoverable local data
+
 ## Monitoring S3 Sync Jobs
 
 ### Viewing Sync Jobs in Queue
