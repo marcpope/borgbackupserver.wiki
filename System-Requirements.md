@@ -1,0 +1,141 @@
+# System Requirements
+
+This page outlines the hardware, software, and network requirements for running BBS.
+
+## Supported Operating System
+
+**Ubuntu Server 22.04 LTS or newer** is the only officially supported platform.
+
+- Ubuntu Server 22.04 LTS (recommended)
+- Ubuntu Server 24.04 LTS (supported)
+
+**Important:** BBS is designed specifically for Ubuntu Server. Other Linux distributions (Debian, CentOS, RHEL, etc.) are not supported and may encounter compatibility issues with the installer and updater scripts.
+
+## Hardware Requirements
+
+### CPU
+
+- **Minimum:** 2 CPU cores
+- **Recommended:** 4+ CPU cores for servers managing many clients or large backup volumes
+
+Backup operations are CPU-intensive due to compression and deduplication. More cores allow BBS to handle multiple concurrent backup jobs efficiently.
+
+### Memory (RAM)
+
+- **Minimum:** 2 GB RAM
+- **Recommended:** 4 GB+ RAM
+
+Memory requirements scale with:
+- Number of concurrent backup jobs
+- Size of backup repositories (larger repos require more memory for deduplication indexing)
+- Number of files being backed up (file metadata is cached in memory)
+
+For servers managing 10+ clients or repositories larger than 500GB, consider 8GB+ RAM.
+
+### Storage
+
+Storage requirements depend heavily on the total data volume being backed up. BBS stores BorgBackup repositories on the server, so plan accordingly.
+
+#### Capacity Planning
+
+- **Minimum:** 50 GB for system and BBS software
+- **Recommended:** 2-3x the total size of all data being backed up across all clients
+
+**Why 2-3x?** While BorgBackup's deduplication is highly efficient, you need overhead for:
+- Initial full backups (before deduplication kicks in)
+- Retention policies (multiple versions of changed files)
+- Metadata and indexes
+- Database dumps (if using the Database Backup plugin)
+
+**Example:** If backing up 500GB of data across 5 clients, plan for at least 1-1.5TB of storage on the BBS server.
+
+#### Storage Configuration Recommendations
+
+1. **Separate Partition for Repositories**
+   - Mount a dedicated partition or volume at `/var/bbs/home` (the default repository storage path)
+   - Prevents backup growth from filling the root filesystem
+   - Makes capacity expansion easier (resize partition or add new disk)
+
+2. **SSD vs HDD**
+   - **SSD recommended for:** MySQL database (`/var/lib/mysql`), BorgBackup cache (`/root/.cache/borg`), system (`/`)
+   - **HDD acceptable for:** Repository storage (`/var/bbs/home`)
+
+   A hybrid setup (SSD for database/cache, HDD for repos) offers good performance at reasonable cost.
+
+3. **RAID/Redundancy**
+   - Use RAID 1, RAID 10, or hardware RAID for fault tolerance
+   - BBS does not provide storage-level redundancy; hardware failure can result in data loss
+   - Consider offsite sync to S3 for additional protection (see [[S3 Offsite Sync]])
+
+## Network Requirements
+
+### IP Address
+
+- **Recommended:** Static IP address
+- Dynamic DNS can work but is not recommended for production use
+
+### DNS
+
+- An **A record** pointing to your server's IP address (e.g., `backups.example.com → 1.2.3.4`)
+- Required for SSL certificate generation via Let's Encrypt
+- Not required for LAN-only installations (can use IP address directly)
+
+### Ports
+
+The following ports must be open and accessible:
+
+| Port | Protocol | Purpose | Required |
+|------|----------|---------|----------|
+| 22 | TCP | SSH (for BorgBackup client-server communication) | Yes |
+| 80 | TCP | HTTP (redirects to HTTPS, Let's Encrypt validation) | Yes (if using SSL) |
+| 443 | TCP | HTTPS (web UI) | Yes (if using SSL) |
+
+**Firewall Notes:**
+- Port 22 must be accessible from all client machines running the BBS agent
+- Ports 80/443 must be accessible from administrator workstations (and the public internet for Let's Encrypt validation)
+- Consider restricting port 22 to known client IP addresses for enhanced security
+
+### Internet Access
+
+- **Server:** Requires internet access for SSL certificate generation (Let's Encrypt), software updates, and S3 sync (if configured)
+- **Clients:** Require network access to the BBS server on port 22 (SSH) and 443 (HTTPS for agent API)
+
+**LAN-Only Installations:**
+BBS can run on an isolated LAN without internet access using the `--no-ssl` installation option. See [[Installation#LAN-Installation-Notes]] for details.
+
+## Software Requirements
+
+The following software is **automatically installed** by the `bbs-install` script. You do not need to install these manually.
+
+- **PHP 8.1 or newer** (with required extensions: pdo_mysql, mbstring, curl, xml, zip, intl, gd, ssh2)
+- **MySQL 8.0 or newer**
+- **Apache 2.4** (with mod_rewrite, mod_ssl)
+- **BorgBackup 1.2+**
+- **Python 3.8+** (for the BBS agent)
+- **Composer** (PHP dependency manager)
+- **Memcached** (for session caching)
+- **Certbot** (for Let's Encrypt SSL certificates)
+- **rclone** (for S3 sync functionality)
+
+See [[Installation]] for the automated installation process.
+
+## Client Machine Requirements
+
+Machines being backed up (clients) need:
+
+- **Python 3.6+** (for running the BBS agent)
+- **Network access** to the BBS server on ports 22 and 443
+- **SSH client** (standard on Linux/macOS, available via WSL/Cygwin on Windows)
+- **Sufficient disk space** for temporary database dumps (if using Database Backup plugin)
+
+The BBS agent (`bbs-agent.py`) is a lightweight Python script with minimal dependencies. See [[Agent Setup]] for installation instructions.
+
+## Browser Requirements
+
+The BBS web interface supports modern browsers:
+
+- Chrome/Edge 90+
+- Firefox 88+
+- Safari 14+
+
+JavaScript must be enabled. Internet Explorer is not supported.
