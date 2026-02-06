@@ -43,20 +43,16 @@ BBS supports three BorgBackup encryption modes:
 - Encryption key is stored inside the repository
 - Protected by a passphrase
 - Best for most use cases
-- Key backup: Export the repokey using `borg key export` if needed
 
 **keyfile-blake2**
 - Repository is encrypted with AES-256
 - Encryption key is stored separately from the repository
 - Protected by a passphrase
 - Use when you want the key stored outside the repository for additional security
-- Requires manual key backup and management
 
 **none**
 - No encryption
-- Data stored in plain text
 - NOT recommended except for non-sensitive data in trusted environments
-- Slightly faster but provides no confidentiality
 
 For production use, always choose **repokey-blake2** unless you have specific requirements for separate key storage.
 
@@ -71,18 +67,6 @@ For encrypted repositories, you must provide a passphrase:
 
 **Best Practice**: Export and securely store the repository key and passphrase in a password manager or secure vault, separate from the BBS server.
 
-### Repository Creation Process
-
-When you create a repository, BBS:
-
-1. Creates the repository directory at `{storage_path}/{agent_id}/{repo_name}/` on the server
-2. Runs `borg init` with your chosen encryption mode and passphrase
-3. Configures SSH access for the client's dedicated Unix user
-4. Stores the encrypted passphrase in the database
-5. Makes the repository available for backup plans
-
-Repository creation typically completes in a few seconds.
-
 ## Repository Storage
 
 Repositories are stored on the BBS server filesystem at:
@@ -92,14 +76,9 @@ Repositories are stored on the BBS server filesystem at:
 ```
 
 Where:
-- `{storage_path}` is configured in `/var/www/bbs/config/.env` (default: `/var/lib/bbs/repos`)
+- `{storage_path}` is configured in Settings > General (default: `/var/bbs/home`)
 - `{agent_id}` is the unique numeric ID of the client
 - `{repo_name}` is the repository name you specified
-
-Example:
-```
-/var/lib/bbs/repos/42/web-server-backup/
-```
 
 ## SSH Access and Security
 
@@ -110,67 +89,162 @@ Each client has a dedicated Unix user account on the BBS server (named `bbs-{age
 - Cannot execute shell commands or access other clients' data
 - Uses SSH key authentication (no password login)
 
-The SSH restriction is configured in `/home/bbs-{agent-id}/.ssh/authorized_keys`:
-
-```
-command="borg serve --restrict-to-path /var/lib/bbs/repos/{agent-id}",no-port-forwarding,no-X11-forwarding,no-agent-forwarding,no-pty ssh-ed25519 AAAA...
-```
-
 This security model ensures complete isolation between clients, even though they share the same physical server.
 
 ## Monitoring Repositories
 
-The Repositories tab displays key metrics for each repository:
+The Repositories tab on the client detail page displays key metrics for each repository:
 
-- **Size**: Total storage used by the repository (after deduplication and compression)
-- **Archive Count**: Number of backup archives (recovery points) in the repository
+- **Size**: Total storage used (after deduplication and compression)
+- **Archives**: Number of backup archives (recovery points)
 - **Last Backup**: Timestamp of the most recent successful backup
 - **Oldest Archive**: Date of the oldest retained backup
 
 These metrics are updated automatically after each backup, prune, or compact operation.
 
-## Repository Operations
+---
 
-### Viewing Repository Details
+## Repository Detail Page
 
-Click on a repository in the list to view:
-- All archives (recovery points) with timestamps
-- Detailed size and file count statistics
-- Repository configuration (encryption mode, location)
+Click on any repository to view its detail page. The detail page shows:
 
-### Editing a Repository
+### Header Statistics
 
-You can edit:
-- Repository name (note: this does NOT rename the directory on disk)
-- Passphrase (if you need to update it)
+- **Size** — Total repository size on disk
+- **Archives** — Number of archives in the repository
+- **Oldest** — Date of the oldest archive
+- **Latest** — Relative time since the newest archive (e.g., "2 hours ago")
+- **Active Job** — Badge shown if a job is currently running on this repository
 
-You cannot change the encryption mode after creation.
+### Repository Info
 
-### Compacting a Repository
+- **Encryption** — Encryption method used
+- **Borg Version (created)** — Version of Borg that initialized the repository
+- **Borg Version (last used)** — Most recent Borg version used
+- **Created** — Repository creation timestamp
+- **Backup Plans** — Number of plans using this repository
 
-Over time, repositories accumulate unused space from deleted archives. The compact operation reclaims this space:
+### Recent Jobs
 
-1. Navigate to the repository detail page
-2. Click **Compact Repository**
-3. Wait for the operation to complete
+A table of the most recent jobs for this repository, showing time, type, status, and duration. Click any job to view its detail page.
 
-BBS automatically runs compact after prune operations when configured in the backup plan.
+---
 
-### Deleting a Repository
+## Repository Maintenance
+
+The repository detail page provides four maintenance operations. All operations are queued as jobs and can be monitored on the Queue page. Maintenance buttons are disabled while a job is actively running on the repository.
+
+### Check Repository
+
+Verifies repository integrity by checking all archives for corruption or data errors. Safe to run at any time.
+
+1. Open the repository detail page
+2. Click **Run Check**
+3. Monitor the job on the Queue page
+
+**When to use**: Run periodically (monthly) or after any suspected disk issues. Check reports whether the repository and all archives are intact.
+
+### Compact Repository
+
+Reclaims disk space by removing unused data chunks left behind after pruning archives.
+
+1. Open the repository detail page
+2. Click **Run Compact**
+3. Monitor the job on the Queue page
+
+**When to use**: After heavy pruning, or to free up disk space. BBS also runs compact **automatically every Saturday at 2:00 AM** if auto-compact is enabled in Settings > General.
+
+### Repair Repository
+
+Attempts to fix repository errors found by a check operation. **Use with caution** — repair may delete damaged data to restore consistency.
+
+1. Open the repository detail page
+2. Click **Run Repair**
+3. Confirm the dangerous action
+4. Monitor the job on the Queue page
+
+**When to use**: Only after a check operation reports errors. Do not use as a preventive measure.
+
+### Break Lock
+
+Forcibly removes stale locks from interrupted operations.
+
+1. Open the repository detail page
+2. Click **Break Lock**
+3. Confirm the dangerous action
+
+**When to use**: Only if you're certain no backup operations are currently running and a previous operation left a stale lock. Borg locks prevent concurrent access — breaking a lock while an operation is in progress can corrupt the repository.
+
+---
+
+## S3 Offsite Sync
+
+Each repository can be individually configured to mirror to S3-compatible storage for offsite protection.
+
+### Enabling S3 Sync
+
+1. Open the repository detail page
+2. In the **S3 Offsite Mirror** section, select an S3 configuration from the dropdown
+3. Click **Enable S3 Sync**
+
+S3 configurations are created on the Plugins page or in Settings > S3 Backups. Once enabled, the repository will automatically sync to S3 after each prune operation.
+
+### Viewing Sync Status
+
+When S3 sync is enabled, the repository detail page shows:
+- The S3 configuration being used
+- The timestamp of the last successful sync (or "Never" if not yet synced)
+
+### Disabling S3 Sync
+
+Click **Disable** on the S3 Offsite Mirror section. This stops future syncs but does not delete data already in S3.
+
+### Restoring from S3
+
+If local repository data is lost or corrupted, you can restore from S3. Two restore modes are available:
+
+#### Replace Mode
+
+Downloads data from S3 and **overwrites the local repository**. Use this when the local copy is damaged.
+
+1. Click **Restore (replace)** in the S3 Offsite Mirror section
+2. Confirm the dangerous action
+3. Monitor the restore job on the Queue page
+
+#### Copy Mode
+
+Downloads data from S3 into a **new repository**. Use this to recover data without disturbing the existing local copy.
+
+1. Click **Restore (copy)**
+2. Enter a name for the new repository (defaults to `{name}-copy`)
+3. Confirm the action
+4. Monitor the restore job on the Queue page
+
+### Orphaned Repository Recovery
+
+If a repository exists in S3 but not locally (e.g., after a server rebuild), BBS can detect these "orphaned" repositories on the client's Repos tab and offer to restore them.
+
+See [[S3-Offsite-Sync]] for full S3 setup, configuration, and disaster recovery documentation.
+
+---
+
+## Deleting a Repository
 
 **Warning**: Deleting a repository permanently destroys all backup archives and data. This cannot be undone.
 
-To delete a repository:
+To delete a repository (admin only):
 
-1. Navigate to the repository detail page
-2. Click **Delete Repository**
-3. Type the repository name to confirm
-4. Click **Confirm Deletion**
+1. Open the repository detail page
+2. Scroll to the **Danger Zone** section
+3. Click **Delete Repository**
+4. If S3 sync is enabled, optionally check "Also delete from S3 offsite storage"
+5. Confirm the deletion
 
-BBS will:
-1. Remove the repository from the database
-2. Delete the repository directory and all data on the server
-3. Remove SSH access configuration
+**Deletion is blocked if**:
+- Any backup plans still reference this repository (remove or reassign them first)
+- An active job is running on this repository
+
+---
 
 ## Repository Best Practices
 
@@ -197,12 +271,20 @@ Always use encryption for production data. Use `repokey-blake2` unless you have 
 - Use separate repositories for different retention requirements
 - Consider creating separate repositories for critical vs. non-critical data
 
+### Maintenance Schedule
+
+- **Check**: Run monthly, or after any suspected disk issues
+- **Compact**: Runs automatically weekly (Saturday 2 AM). Manual runs after heavy pruning.
+- **Repair**: Only after check reports errors
+- **Break Lock**: Only if a stale lock is confirmed
+
 ### Monitoring
 
 - Regularly check repository size to ensure adequate disk space
 - Monitor archive counts to verify retention policies are working correctly
 - Review the "Last Backup" timestamp to catch missed or failed backups
+- Enable [[Notifications]] for Storage Low alerts
 
 ---
 
-**Next:** [[Backup-Plans]] | [[Restoring-Files]]
+**Next:** [[Backup-Plans]] | [[Restoring-Files]] | [[S3-Offsite-Sync]]
