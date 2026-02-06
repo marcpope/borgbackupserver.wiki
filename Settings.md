@@ -7,11 +7,12 @@ The Settings page provides centralized configuration for all BBS system-wide opt
 Settings are organized into tabs:
 
 1. **General** — Core system settings
-2. **Email/SMTP** — Email notification configuration
-3. **Templates** — Reusable backup templates
-4. **Updates** — BBS and agent version management
-5. **Borg Versions** — Borg binary version control
-6. **Offsite Storage** — S3 sync global configuration
+2. **Email Settings** — SMTP configuration and email notification toggles
+3. **Push Notifications** — Push alerts via Discord, Slack, Telegram, Pushover, and 100+ services
+4. **Templates** — Reusable backup templates
+5. **S3 Backups** — S3 sync global configuration
+6. **Update** — BBS and agent version management
+7. **Borg Version** — Borg binary version control
 
 > **Screenshot:** Settings page showing all tabs
 
@@ -155,11 +156,9 @@ Core system configuration options.
 
 ---
 
-## Email/SMTP Tab
+## Email Settings Tab
 
-Configure email notifications for backup failures and system alerts.
-
-> **Screenshot:** Email/SMTP tab with configuration form
+Configure SMTP for email notifications. Emails are sent to all admin users when enabled events occur.
 
 ### SMTP Settings
 
@@ -173,35 +172,83 @@ Configure email notifications for backup failures and system alerts.
 | **From Address** | Sender email address | `bbs@example.com` |
 | **From Name** | Sender display name | `BBS Backup Server` |
 
+### Test SMTP Button
+
+Click **Test SMTP** to verify your configuration. BBS sends a test email with subject `[BBS] Test Email` and reports success or failure.
+
 ### Notification Toggles
 
-Enable/disable email alerts for each notification type:
+Enable/disable email alerts for each of the 12 event types:
 
-| Notification Type | Description | Recommended |
-|-------------------|-------------|-------------|
-| **Backup Failed** | Email when backup job fails | Enabled (critical) |
-| **Agent Offline** | Email when agent goes offline | Enabled (infrastructure) |
-| **Storage Low** | Email when storage exceeds threshold | Enabled (maintenance) |
+| Event | Description | Recommended |
+|-------|-------------|-------------|
+| **Backup Completed** | Email when backup succeeds | Optional (can be noisy) |
+| **Backup Failed** | Email when backup fails | Yes (critical) |
+| **Restore Completed** | Email when restore succeeds | Optional |
+| **Restore Failed** | Email when restore fails | Yes |
+| **Client Offline** | Email when agent goes offline | Yes (infrastructure) |
+| **Client Online** | Email when agent reconnects | Optional |
+| **Check Failed** | Email when repo check fails | Yes |
+| **Compact Done** | Email when repo compact finishes | Optional |
+| **Storage Low** | Email when storage exceeds threshold | Yes (proactive) |
+| **S3 Sync Failed** | Email when offsite sync fails | Yes |
+| **S3 Sync Done** | Email when offsite sync completes | Optional |
 | **Missed Schedule** | Email when scheduled backup doesn't run | Optional (can be noisy) |
 
-### Test Email Button
+> **Note:** For backup alerts via Discord, Slack, Telegram, Pushover, and other services, use the **Push Notifications** tab instead.
 
-Click **Test Email** to send a test message to the configured from address.
+See [[Notifications]] for SMTP configuration examples and troubleshooting.
 
-**Test Process**:
-1. Validates SMTP settings
-2. Sends test email with subject: `[BBS] Test Email`
-3. Displays success or error message
-4. Check inbox (and spam folder) for test message
+---
 
-**Troubleshooting**:
-- If test fails, check SMTP credentials
-- Verify firewall allows outbound SMTP traffic
-- Review `/var/log/apache2/error.log` for errors
+## Push Notifications Tab
 
-> **Screenshot:** Test Email button and success message
+Send alerts to Discord, Telegram, Slack, Pushover, and [100+ other services](https://github.com/caronc/apprise/wiki#notification-services) using [Apprise](https://github.com/caronc/apprise).
 
-See [[Notifications]] for detailed email configuration examples and troubleshooting.
+### Adding a Service
+
+1. Click **Add Service**
+2. Select a **Service Type** from the dropdown:
+   - **Pushover** — Mobile push notifications
+   - **Discord** — Channel webhooks
+   - **Slack** — Workspace integrations
+   - **Telegram** — Bot messages
+   - **Email** — Direct SMTP delivery via Apprise
+   - **ntfy** — Self-hosted or ntfy.sh
+   - **Custom** — Any Apprise-compatible URL
+3. Fill in the guided form fields for your chosen service
+4. Select which **events** should trigger notifications for this service
+5. Click **Save**
+
+### Per-Service Event Selection
+
+Each service has its own set of event subscriptions. Events are grouped into 6 categories (Backups, Restores, Clients, Repositories, Storage, Schedules) with color-coded badges:
+
+- **Green** — Success events (Backup Completed, Restore Completed, Client Online, Compact Done, S3 Sync Done)
+- **Red** — Failure events (Backup Failed, Restore Failed, Check Failed, S3 Sync Failed)
+- **Yellow** — Warning events (Client Offline, Storage Low, Missed Schedule)
+
+### Multiple Services
+
+You can create multiple services with different event selections. For example:
+- **Discord** — subscribe to failure events for your team channel
+- **Pushover** — subscribe to everything for personal mobile alerts
+
+### Testing
+
+Click the **Test** button next to any service to send a test notification and verify connectivity.
+
+### Managing Services
+
+- **Enable/Disable** — Toggle individual services on or off without deleting them
+- **Edit** — Modify service URL or event selections
+- **Delete** — Remove a service permanently
+
+### Apprise Requirement
+
+Apprise must be installed on the BBS server: `pip3 install apprise`
+
+See [[Notifications]] for detailed setup instructions and the full list of supported services.
 
 ---
 
@@ -543,12 +590,12 @@ See [[User-Management]] for user role details.
 - **Session Timeout**: Use 24 hours for high-security environments, 720 hours for convenience
 - **Force 2FA**: Enable for production servers with sensitive data
 
-### Email Configuration
+### Notifications
 
-- **Use Dedicated Account**: Create `bbs@example.com` for BBS notifications
-- **Test Regularly**: Periodically test email delivery to ensure it's working
-- **Monitor Spam**: Whitelist BBS emails to prevent spam filtering
-- **Enable Critical Alerts**: Always enable "Backup Failed" and "Agent Offline" emails
+- **Use Push Notifications**: Set up at least one push service (Discord, Pushover, etc.) for immediate alerts
+- **Enable Critical Events**: Always subscribe to Backup Failed, Agent Offline, and S3 Sync Failed
+- **Test Regularly**: Periodically test push services and email delivery
+- **Monitor Spam**: If using email, whitelist BBS from address to prevent spam filtering
 
 ### Templates
 
@@ -638,7 +685,7 @@ See [[S3-Offsite-Sync]] troubleshooting section for S3-specific issues.
 
 ## Related Documentation
 
-- [[Notifications]] — Email notification configuration and troubleshooting
+- [[Notifications]] — Push and email notification configuration and troubleshooting
 - [[S3-Offsite-Sync]] — Detailed S3 setup and usage
 - [[Updating-BBS]] — Update procedures for BBS and agents
 - [[User-Management]] — User roles and permissions

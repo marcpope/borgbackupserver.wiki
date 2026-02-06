@@ -1,270 +1,162 @@
 # Notifications
 
-BBS provides a comprehensive notification system to alert you of critical events, failed backups, and system issues. Notifications appear in the web interface and can optionally be sent via email.
+BBS provides a comprehensive notification system to alert you of backup events, failures, and system issues. Notifications appear in the web interface and can be sent via push notifications (Discord, Slack, Telegram, Pushover, and 100+ other services) and/or email.
 
-## Notification Types
+## Event Types
 
-BBS monitors your backup infrastructure and generates notifications for these events:
+BBS monitors your backup infrastructure and generates notifications for 12 event types, organized into 6 categories:
 
-### 1. Backup Failed (Critical)
+### Backups
 
-**When Generated**: A backup job completes with `failed` status
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Backup Completed** | Info | A backup job finished successfully |
+| **Backup Failed** | Critical | A backup job failed |
 
-**Severity**: Critical (red)
+**Backup Completed** notifications include the plan name, client name, file count, and duration. These are sent every time a backup completes (not deduplicated).
 
-**Message**: "Backup failed for {client_name} - {backup_plan_name}"
-
-**Details**:
-- Client name
-- Backup plan name
-- Error message summary
-- Link to job detail page
-
-**Auto-Resolve**: Does not auto-resolve (requires manual acknowledgment)
-
-**Actions**:
-- Review job detail error log
-- Fix underlying issue (permissions, disk space, etc.)
-- Retry the backup job
+**Backup Failed** notifications include the error message. Repeated failures for the same plan are aggregated into a single notification with an occurrence count.
 
 ---
 
-### 2. Agent Offline (Critical)
+### Restores
 
-**When Generated**: Agent hasn't sent a heartbeat in 3x the configured poll interval
-
-**Severity**: Critical (red)
-
-**Message**: "{client_name} is offline"
-
-**Details**:
-- Client name
-- Last seen timestamp
-- Expected poll interval
-
-**Auto-Resolve**: Yes — resolves automatically when agent reconnects
-
-**Actions**:
-- Check if agent service is running on client
-- Verify network connectivity
-- Check API key validity
-- Review agent logs
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Restore Completed** | Info | A restore job finished successfully |
+| **Restore Failed** | Critical | A restore job failed |
 
 ---
 
-### 3. Storage Low (Warning)
+### Clients
 
-**When Generated**: Repository storage usage exceeds the threshold (default: 90%)
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Client Offline** | Warning | Agent hasn't sent a heartbeat in 3x the poll interval |
+| **Client Online** | Info | Agent reconnected after being offline |
 
-**Severity**: Warning (yellow)
-
-**Message**: "Low storage for {client_name} - {usage}% used"
-
-**Details**:
-- Client name
-- Current storage usage percentage
-- Total space and used space
-- Repository path
-
-**Auto-Resolve**: Yes — resolves when usage drops below threshold
-
-**Actions**:
-- Run prune jobs to remove old archives
-- Run compact jobs to reclaim space
-- Add more disk capacity
-- Adjust retention policies
+**Client Offline** auto-resolves when the agent reconnects. **Client Online** is only generated if the client was previously marked offline.
 
 ---
 
-### 4. Missed Schedule (Warning)
+### Repositories
 
-**When Generated**: A scheduled backup hasn't run within the expected window
-
-**Severity**: Warning (yellow)
-
-**Message**: "Missed scheduled backup for {client_name} - {backup_plan_name}"
-
-**Details**:
-- Client name
-- Backup plan name
-- Expected run time
-- Last successful backup time
-
-**Auto-Resolve**: Yes — resolves when next backup runs successfully
-
-**Actions**:
-- Check if agent is online
-- Verify backup plan schedule is correct
-- Check for overlapping or long-running jobs
-- Review job queue for backlog
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Check Failed** | Critical | Repository integrity check failed |
+| **Compact Done** | Info | Repository compact completed |
 
 ---
 
-## Notification Bell (Web Interface)
+### Storage
 
-### Viewing Notifications
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Storage Low** | Warning | Storage usage exceeds threshold (default 90%) |
+| **S3 Sync Failed** | Critical | Offsite S3 sync failed |
+| **S3 Sync Done** | Info | Offsite S3 sync completed |
 
-The notification bell icon appears in the top navigation bar:
-
-- **Badge Count**: Shows number of unread notifications
-- **Red Indicator**: At least one critical notification
-- **Click to Open**: Dropdown shows recent notifications
-
-> **Screenshot:** Notification bell with badge count in navbar
-
-### Notification Dropdown
-
-Click the bell to see recent notifications:
-
-- **Title**: Brief description of the event
-- **Timestamp**: When the notification was created
-- **Severity Indicator**: Color-coded badge (red/yellow)
-- **Mark as Read**: Click to dismiss individual notification
-- **View All**: Link to full notification page
-
-> **Screenshot:** Notification dropdown showing multiple notifications
-
-### Notification States
-
-- **Unread**: Bold text, included in badge count
-- **Read**: Normal text, grayed out
-- **Resolved**: Auto-resolved notifications are automatically marked as read
-
-## Notification Page
-
-Access the full notification list at `/notifications` or via "View All" in the dropdown.
-
-### Notification List
-
-Displays all notifications with filtering and management options:
-
-| Column | Description |
-|--------|-------------|
-| **Type** | Icon indicating notification type (backup, agent, storage, schedule) |
-| **Message** | Full notification message with details |
-| **Client** | Client name (linked to client detail) |
-| **Severity** | Critical or Warning badge |
-| **Created** | Timestamp when notification was generated |
-| **Count** | Number of occurrences (aggregated notifications) |
-| **Status** | Unread, Read, or Resolved |
-| **Actions** | Mark as read, view related job/client |
-
-> **Screenshot:** Notification page showing list of notifications
-
-### Filtering Notifications
-
-Filter by:
-- **Status**: Unread, Read, Resolved, All
-- **Severity**: Critical, Warning, All
-- **Type**: Backup Failed, Agent Offline, Storage Low, Missed Schedule
-- **Client**: Dropdown to filter by specific client
-
-> **Screenshot:** Notification filters at top of page
-
-### Managing Notifications
-
-**Mark as Read**:
-- Click the checkmark icon next to a notification
-- Notification moves to "Read" status and is removed from unread count
-
-**Mark All as Read**:
-- Button at top of page
-- Marks all unread notifications as read in one click
-
-**Delete Notification**:
-- Click the trash icon
-- Permanently removes the notification (admin only)
-
-> **Screenshot:** Notification management actions (mark read, delete buttons)
-
-## Notification Aggregation
-
-BBS aggregates repeated notifications to prevent spam:
-
-### How Aggregation Works
-
-If the same event occurs multiple times (e.g., same backup fails repeatedly):
-
-1. First occurrence creates a new notification
-2. Subsequent occurrences increment the **count** field
-3. Timestamp updates to latest occurrence
-4. Only one notification appears in the list
-
-**Example**:
-- Backup fails at 10:00 AM (notification created, count: 1)
-- Same backup fails at 10:30 AM (notification updated, count: 2)
-- Same backup fails at 11:00 AM (notification updated, count: 3)
-- Result: One notification with count of 3, timestamp 11:00 AM
-
-### Viewing Aggregated Details
-
-Click on an aggregated notification to see:
-- Full occurrence history with timestamps
-- Link to each related job
-- Pattern analysis (e.g., "Failed 3 times in 1 hour")
-
-> **Screenshot:** Aggregated notification showing occurrence count
-
-## Auto-Resolve Behavior
-
-Some notifications resolve automatically when the underlying issue is fixed:
-
-### Agent Offline
-
-**Trigger**: Agent hasn't polled in 3x interval
-
-**Auto-Resolve**: When agent sends next heartbeat
-
-**Timeline**:
-1. Agent goes offline → notification created (critical)
-2. Agent comes back online → notification resolved automatically
-3. Notification status changes to "Resolved" and is marked as read
+**Storage Low** auto-resolves when usage drops below the threshold.
 
 ---
 
-### Storage Low
+### Schedules
 
-**Trigger**: Storage usage exceeds threshold (default 90%)
+| Event | Severity | Description |
+|-------|----------|-------------|
+| **Missed Schedule** | Warning | A scheduled backup didn't run within the expected window |
 
-**Auto-Resolve**: When usage drops below threshold
-
-**Timeline**:
-1. Storage hits 91% → notification created (warning)
-2. Prune job runs, storage drops to 85% → notification resolved
-3. Notification marked as resolved
+**Missed Schedule** auto-resolves when the next backup runs successfully.
 
 ---
 
-### Missed Schedule
+## Push Notifications
 
-**Trigger**: Scheduled backup doesn't run within expected window
+Push notifications are the primary way to receive alerts outside the web interface. BBS uses [Apprise](https://github.com/caronc/apprise) to deliver notifications to 100+ services including Discord, Telegram, Slack, Pushover, ntfy, Gotify, email, webhooks, and more.
 
-**Auto-Resolve**: When next backup runs successfully
+### Configuring Push Notifications
 
-**Timeline**:
-1. Scheduled backup at 2:00 AM doesn't run → notification at 3:00 AM (warning)
-2. Backup runs successfully at 9:00 AM → notification resolved
-3. Notification marked as resolved
+Push notifications are managed at **Settings > Push Notifications** or on the standalone **Notification Services** page.
+
+1. Click **Add Service**
+2. Select a **Service Type** from the dropdown (Pushover, Discord, Slack, Telegram, Email, ntfy, or Custom)
+3. Fill in the guided form fields for your chosen service
+4. Select which **events** should trigger notifications for this service
+5. Click **Save**
+
+You can create multiple services with different event selections. For example:
+- **Discord** — subscribe to all failure events for your team channel
+- **Pushover** — subscribe to everything for personal mobile alerts
+- **Email** — subscribe to critical failures only as a backup delivery method
+
+### Supported Service Types
+
+BBS includes guided setup forms for these common services:
+
+| Service | URL Format | Notes |
+|---------|-----------|-------|
+| **Pushover** | `pover://user_key@app_token` | Mobile push notifications |
+| **Discord** | `discord://webhook_id/webhook_token` | Channel webhooks |
+| **Slack** | `slack://tokenA/tokenB/tokenC/#channel` | Workspace integrations |
+| **Telegram** | `tgram://bot_token/chat_id` | Bot messages |
+| **Email** | `mailto://user:pass@smtp.host:port?to=recipient&from=sender` | Direct SMTP delivery |
+| **ntfy** | `ntfy://topic` or `ntfys://topic` | Self-hosted or ntfy.sh |
+| **Custom** | Any Apprise-compatible URL | [Full list of 100+ services](https://github.com/caronc/apprise/wiki#notification-services) |
+
+### Per-Service Event Selection
+
+Each notification service has its own set of event subscriptions. When adding or editing a service, check the events you want to receive. Events are grouped by category with color-coded badges:
+
+- **Green** — Success events (Backup Completed, Restore Completed, Client Online, Compact Done, S3 Sync Done)
+- **Red** — Failure events (Backup Failed, Restore Failed, Check Failed, S3 Sync Failed)
+- **Yellow** — Warning events (Client Offline, Storage Low, Missed Schedule)
+
+### Testing a Service
+
+Click the **Test** button next to any configured service to send a test notification. BBS will report success or display the error message if delivery fails.
+
+### Apprise Requirement
+
+Push notifications require [Apprise](https://github.com/caronc/apprise) to be installed on the BBS server:
+
+```bash
+pip3 install apprise
+```
+
+BBS will show a warning on the Push Notifications tab if Apprise is not detected.
+
+---
 
 ## Email Notifications
 
-BBS can send email alerts for critical notifications.
+BBS can also send email alerts to all admin users when specific events occur. This uses the SMTP configuration on the **Settings > Email Settings** tab and is separate from push notification services.
 
-### Configuring SMTP
+### Configuring Email Alerts
 
-1. Navigate to **Settings** → **Email** tab
-2. Fill in SMTP configuration:
-   - **SMTP Host**: Your mail server hostname (e.g., `smtp.gmail.com`)
-   - **SMTP Port**: Port number (25, 587, or 465)
-   - **SMTP Username**: Email account username
-   - **SMTP Password**: Email account password
-   - **From Address**: Email address to send from (e.g., `bbs@example.com`)
-   - **From Name**: Display name (e.g., "BBS Backup Server")
-   - **Encryption**: None, TLS, or SSL
-3. Click **Test Email** to verify configuration
-4. Save settings
+1. Navigate to **Settings > Email Settings**
+2. Configure SMTP settings (host, port, username, password, encryption)
+3. Enable the **notification toggles** for each event type you want to receive via email
+4. Click **Save**
+5. Use the **Test SMTP** button to verify your configuration
 
-> **Screenshot:** Settings → Email tab with SMTP configuration form
+### Email Notification Toggles
+
+All 12 event types can be individually enabled/disabled for email delivery:
+
+| Event | Recommended |
+|-------|-------------|
+| Backup Failed | Yes (critical) |
+| Agent Offline | Yes (infrastructure) |
+| Storage Low | Yes (proactive) |
+| Missed Schedule | Optional (can be noisy) |
+| S3 Sync Failed | Yes (offsite backup issue) |
+| Backup Completed | Optional (can be noisy) |
+| Restore Completed | Optional |
+| Restore Failed | Yes |
+| Client Online | Optional |
+| Check Failed | Yes |
+| Compact Done | Optional |
+| S3 Sync Done | Optional |
 
 ### SMTP Configuration Examples
 
@@ -276,10 +168,9 @@ SMTP Port: 587
 Encryption: TLS
 Username: your-email@gmail.com
 Password: your-app-password (not regular password)
-From Address: your-email@gmail.com
 ```
 
-**Note**: Gmail requires an "App Password" if 2FA is enabled. Generate at: https://myaccount.google.com/apppasswords
+> **Note**: Gmail requires an "App Password" if 2FA is enabled. Generate at: https://myaccount.google.com/apppasswords
 
 #### Microsoft 365
 
@@ -289,7 +180,6 @@ SMTP Port: 587
 Encryption: TLS
 Username: your-email@yourdomain.com
 Password: your-password
-From Address: your-email@yourdomain.com
 ```
 
 #### SendGrid
@@ -300,279 +190,104 @@ SMTP Port: 587
 Encryption: TLS
 Username: apikey
 Password: YOUR_SENDGRID_API_KEY
-From Address: noreply@yourdomain.com
 ```
-
-#### Mailgun
-
-```
-SMTP Host: smtp.mailgun.org
-SMTP Port: 587
-Encryption: TLS
-Username: postmaster@mg.yourdomain.com
-Password: YOUR_MAILGUN_SMTP_PASSWORD
-From Address: noreply@yourdomain.com
-```
-
-### Email Notification Toggles
-
-Configure which notification types trigger email alerts:
-
-| Notification Type | Default | Recommended |
-|-------------------|---------|-------------|
-| **Backup Failed** | Enabled | Enabled (critical issue) |
-| **Agent Offline** | Enabled | Enabled (infrastructure issue) |
-| **Storage Low** | Enabled | Enabled (proactive maintenance) |
-| **Missed Schedule** | Disabled | Optional (may be noisy) |
-
-> **Screenshot:** Email notification toggles on Settings → Email tab
 
 ### Email Format
 
-Email notifications include:
+Email subjects follow the format: `[BBS] Event Name`
 
-**Subject**: `[BBS] {Notification Type}: {Client Name}`
-
-**Body**:
-- Notification message
-- Severity level
+Email body includes:
+- Notification message with details
 - Timestamp
-- Client details
-- Link to BBS web interface for more details
-- Suggested actions
+- Server signature
 
-**Example Email**:
+---
 
-```
-Subject: [BBS] Backup Failed: web-server-01
+## Web Interface
 
-Severity: Critical
-Time: 2024-01-15 10:30:00 UTC
+### Notification Bell
 
-Backup failed for web-server-01 (Daily Backup plan).
+The notification bell icon in the top navigation bar shows:
 
-Error: Directory not found: /var/www/html
+- **Badge count** of unread, unresolved notifications
+- Click to open a dropdown with recent notifications
+- **View All** link to the full notifications page
 
-View details: https://bbs.example.com/queue/12345
+### Notifications Page
 
-Suggested Actions:
-- Verify the backup directory exists on the client
-- Check directory permissions
-- Review job error log for more details
-```
+Access the full list at `/notifications` or via "View All" in the dropdown.
 
-### Testing Email Configuration
+| Column | Description |
+|--------|-------------|
+| **Message** | Full notification message with details |
+| **Client** | Client name |
+| **Severity** | Critical (red), Warning (yellow), or Info (blue) badge |
+| **Last Occurred** | Timestamp of most recent occurrence |
+| **Status** | New, Read, or Resolved |
 
-Use the **Test Email** button to send a test message:
+### Managing Notifications
 
-1. Click **Test Email** on Settings → Email tab
-2. BBS sends a test email to your configured from address
-3. Check inbox for test message
-4. If not received:
-   - Verify SMTP credentials
-   - Check spam/junk folder
-   - Review server logs: `/var/log/apache2/error.log`
-   - Ensure firewall allows outbound SMTP traffic
+- **Mark as Read** — Click the checkmark icon next to a notification
+- **Mark All as Read** — Button at top of page to dismiss all at once
+- Resolved notifications are automatically moved below active ones
 
-> **Screenshot:** Test Email button and success confirmation
+---
 
-## Toast Notifications (Browser)
+## Notification Behavior
 
-In addition to the notification bell, BBS shows real-time toast popups for immediate alerts.
+### Deduplication
 
-### When Toast Appears
+BBS intelligently handles repeated notifications:
 
-- New critical notification is generated while you're logged in
-- Appears in top-right corner of screen
-- Auto-dismisses after 5 seconds (or click to dismiss)
-- Click to view notification detail
+- **Failure/warning events** (backup_failed, agent_offline, etc.) are **deduplicated**. If the same event fires again before being resolved, the existing notification's occurrence count increments and the timestamp updates. Push/email notifications only fire on the first occurrence.
+- **Success/info events** (backup_completed, s3_sync_done, etc.) **always send**. Each occurrence creates a fresh notification and triggers push/email delivery, because users want to know every time a backup completes.
 
-> **Screenshot:** Toast notification popup in top-right corner
+### Auto-Resolve
 
-### Toast Behavior
+Some notifications resolve automatically:
 
-- **Critical Notifications**: Red background, alert icon
-- **Warning Notifications**: Yellow background, warning icon
-- **Multiple Toasts**: Stack vertically
-- **Persistence**: Remains in notification list after toast dismisses
+| Event | Resolves When |
+|-------|--------------|
+| **Client Offline** | Agent reconnects |
+| **Storage Low** | Usage drops below threshold |
+| **Missed Schedule** | Next backup runs successfully |
+| **Backup Failed** | Next backup for same plan succeeds |
 
-### Disabling Toasts
+### Notification Retention
 
-User preference option to disable browser toast notifications:
+Resolved notifications are automatically cleaned up based on the **Notification Retention** setting (default: 30 days). Configure this in **Settings > General**.
 
-1. Go to **Profile** → **Preferences**
-2. Toggle **Show Browser Notifications** to off
-3. Save
-
-## Notification Preferences (Per-User)
-
-Each user can customize their notification preferences:
-
-### Email Preferences
-
-1. Navigate to **Profile** → **Notifications**
-2. Configure:
-   - **Receive Email Notifications**: Master toggle for email alerts
-   - **Notification Types**: Select which types to receive via email
-   - **Digest Mode**: Receive daily summary instead of individual emails
-   - **Digest Time**: When to send daily digest (e.g., 8:00 AM)
-3. Save preferences
-
-> **Screenshot:** User notification preferences page
-
-### Per-Client Notification Settings (Admin)
-
-Admins can configure notification rules per client:
-
-1. Client detail → **Settings** tab
-2. Configure:
-   - **Notification Recipients**: Additional email addresses for this client's alerts
-   - **Escalation**: Send to different recipients after X failures
-   - **Quiet Hours**: Don't send notifications during specified hours
-3. Save
-
-> **Screenshot:** Per-client notification settings
-
-## Notification API (Advanced)
-
-BBS provides an API endpoint for external monitoring systems:
-
-### GET /api/notifications
-
-Returns unread notifications in JSON format.
-
-**Authentication**: API key required
-
-**Example Request**:
-```bash
-curl -H "Authorization: Bearer YOUR_API_KEY" \
-  https://bbs.example.com/api/notifications
-```
-
-**Example Response**:
-```json
-{
-  "unread_count": 3,
-  "notifications": [
-    {
-      "id": 123,
-      "type": "backup_failed",
-      "severity": "critical",
-      "client_id": 5,
-      "client_name": "web-server-01",
-      "message": "Backup failed for web-server-01 - Daily Backup",
-      "created_at": "2024-01-15T10:30:00Z",
-      "count": 1,
-      "job_id": 456
-    }
-  ]
-}
-```
-
-### POST /api/notifications/{id}/read
-
-Mark a notification as read via API.
-
-**Example**:
-```bash
-curl -X POST -H "Authorization: Bearer YOUR_API_KEY" \
-  https://bbs.example.com/api/notifications/123/read
-```
+---
 
 ## Troubleshooting
 
+### Push Notifications Not Sending
+
+**Check these in order:**
+
+1. **Apprise installed?** — Run `which apprise` on the BBS server
+2. **Service enabled?** — Verify the service is toggled on (not disabled)
+3. **Events selected?** — Verify the event type is checked for that service
+4. **Test button works?** — Click Test on the service to check connectivity
+5. **Server log** — Check the server log page for "Push notification failed" entries with error details
+
 ### Emails Not Sending
 
-**Possible Causes**:
-- SMTP credentials incorrect
-- Firewall blocking outbound SMTP (port 25, 587, or 465)
-- From address not authorized by SMTP provider
-- BBS server IP blacklisted
-
-**Solutions**:
-- Verify SMTP settings with **Test Email** button
-- Check `/var/log/apache2/error.log` for SMTP errors
-- Ensure firewall allows outbound SMTP: `telnet smtp.example.com 587`
-- Check SMTP provider's logs or dashboard
-- Verify from address is authorized sender
-
----
+1. Verify SMTP settings with the **Test SMTP** button
+2. Check spam/junk folder
+3. Ensure firewall allows outbound SMTP (port 587 or 465)
+4. Check `/var/log/apache2/error.log` for SMTP errors
+5. Verify the from address is authorized by your SMTP provider
 
 ### Notification Bell Not Updating
 
-**Possible Causes**:
-- Browser cache issue
-- JavaScript error on page
-- Session expired
-
-**Solutions**:
-- Hard refresh browser: `Ctrl+Shift+R` (Windows/Linux) or `Cmd+Shift+R` (Mac)
-- Check browser console for JavaScript errors
-- Log out and log back in
-- Clear browser cache
+- Hard refresh: `Ctrl+Shift+R` (Windows/Linux) or `Cmd+Shift+R` (Mac)
+- Log out and back in if session expired
 
 ---
-
-### Duplicate Notifications
-
-**Possible Causes**:
-- Same event triggering multiple notification rules
-- Notification aggregation not working
-
-**Solutions**:
-- Review notification rules for overlaps
-- Check database for duplicate notification entries
-- Contact support if issue persists
-
----
-
-### Missed Notifications
-
-**Possible Causes**:
-- Notifications disabled for that type
-- Email filtered to spam
-- Quiet hours configured
-
-**Solutions**:
-- Check Settings → Email → verify notification type is enabled
-- Check spam/junk folder, whitelist BBS from address
-- Review user notification preferences
-- Check client-specific notification settings
-
----
-
-## Best Practices
-
-### Email Configuration
-
-- **Use Dedicated Account**: Create a dedicated email account for BBS (e.g., `bbs@example.com`)
-- **Authenticate Properly**: Use app passwords or OAuth when available
-- **Test Regularly**: Periodically test email delivery
-- **Monitor Spam**: Ensure BBS emails aren't filtered as spam
-
-### Notification Management
-
-- **Review Daily**: Check notification page daily for issues
-- **Act on Critical**: Address critical notifications immediately
-- **Mark as Read**: Keep notification list clean by marking resolved issues
-- **Adjust Thresholds**: If storage low notifications are too frequent, adjust threshold in Settings
-
-### Alert Fatigue
-
-- **Tune Sensitivity**: Adjust storage threshold to reduce false positives
-- **Use Digest Mode**: Receive daily summary instead of individual emails
-- **Escalate Appropriately**: Only send critical notifications to on-call staff
-- **Auto-Resolve**: Rely on auto-resolve for transient issues (agent offline, storage low)
-
-### Integration
-
-- **API Integration**: Use notification API to feed external monitoring (Nagios, Prometheus, etc.)
-- **Webhooks**: Configure webhook notifications for Slack, PagerDuty, etc. (custom development)
-- **SIEM Integration**: Export notification data to security information and event management systems
 
 ## Related Documentation
 
+- [[Settings]] — SMTP and push notification configuration
 - [[Queue-and-Jobs]] — Understanding job failures that trigger notifications
-- [[Settings]] — Configuring SMTP and notification preferences
 - [[Troubleshooting]] — Resolving issues that cause notifications
-- [[User-Management]] — Per-user notification settings
