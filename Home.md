@@ -59,6 +59,7 @@ New to BBS? Start here:
 
 ### Reference
 
+- [[Security]] - Security architecture and vulnerability reporting
 - [[CLI Reference]] - Command-line tools and utilities
 - [[Troubleshooting]] - Common issues and solutions
 

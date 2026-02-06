@@ -29,5 +29,6 @@
 * [[Server Backup and Restore]]
 
 **Reference**
+* [[Security]]
 * [[CLI Reference]]
 * [[Troubleshooting]]
