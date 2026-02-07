@@ -18,7 +18,7 @@ This page outlines the hardware, software, and network requirements for running 
 - **Minimum:** 2 CPU cores
 - **Recommended:** 4+ CPU cores for servers managing many clients or large backup volumes
 
-Backup operations are CPU-intensive due to compression and deduplication. More cores allow BBS to handle multiple concurrent backup jobs efficiently.
+The BBS server handles repository maintenance (prune, compact, check), job scheduling, and serving the web UI. More cores help when running multiple maintenance operations concurrently or managing many clients.
 
 ### Memory (RAM)
 
@@ -30,7 +30,7 @@ Memory requirements scale with:
 - Size of backup repositories (larger repos require more memory for deduplication indexing)
 - Number of files being backed up (file metadata is cached in memory)
 
-For servers managing 10+ clients or repositories larger than 500GB, consider 8GB+ RAM.
+For servers managing 10+ clients or repositories larger than 500GB, consider more RAM.
 
 ### Storage
 
