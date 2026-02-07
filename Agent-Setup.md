@@ -32,26 +32,24 @@ Before installing the agent, you must first create a client entry in the BBS web
 2. Navigate to **Clients** → **Add Client**
 3. Enter a name for the client
 4. Click **Create Client**
-5. **Copy the API key** displayed after creation (you'll need this in the next step)
+5. **Copy the Install Script Code** displayed after creation (you'll need this in the next step)
 
 ### Step 2: Download and Install the Agent
 
-On the client machine you want to back up, run the following commands:
+On the client machine you want to back up, open a terminal or SSH into the machine, you'll need sudo access.
 
 ```bash
-# Download the agent from your BBS server
-curl -sSL https://your-bbs-server/get-agent -o /usr/local/bin/bbs-agent.py
-
-# Make it executable
-chmod +x /usr/local/bin/bbs-agent.py
-
-# First run (registers with server and installs as service)
-sudo bbs-agent.py --server https://your-bbs-server --api-key YOUR_API_KEY
+# Simple 1 Line Install:
+curl -s https://backup.mydomain.com/get-agent | sudo bash -s -- --server https://beta.borgbackupserver.com --key YOUR_API_KEY
 ```
 
 Replace:
-- `https://your-bbs-server` with your BBS server URL
+- `https://backup.mydomain.com` with your BBS server URL
 - `YOUR_API_KEY` with the API key copied from the BBS web interface
+
+The installer will automatically setup the latest Agent software on your system, install borgbackup, cronjobs, etc. 
+
+![Installer Complete](https://github.com/user-attachments/assets/ff7ef5db-5056-4d5e-9dbc-fdf62d54a7e6)
 
 ### Step 3: Verify Installation
 
