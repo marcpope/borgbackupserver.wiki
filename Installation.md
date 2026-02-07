@@ -136,6 +136,9 @@ Sets appropriate ownership and permissions.
 
 ## Step 2: Setup Wizard
 
+
+<img width="450" alt="Setup Wizard" src="https://github.com/user-attachments/assets/9caaabd5-0182-4c41-98c1-a88e0bf0b950" />
+
 After the installer completes, access the setup wizard in your web browser:
 
 ```
@@ -166,6 +169,8 @@ Click **Next** to continue.
 
 ### Page 2: Database Connection
 
+<img width="450" alt="Database" src="https://github.com/user-attachments/assets/c7242224-0137-4e58-bfb0-7157657406dc" />
+
 Enter MySQL connection details:
 
 - **Database Host:** `localhost` (default)
@@ -184,6 +189,8 @@ Click **Next** to continue.
 
 ### Page 3: Administrator Account
 
+<img width="450" alt="admin account setup" src="https://github.com/user-attachments/assets/12c694e6-b363-4ff4-8576-dee20d72a527" />
+
 Create the primary administrator account:
 
 - **Name:** Your full name
@@ -198,6 +205,8 @@ This account will have full administrative access to BBS.
 Click **Next** to continue.
 
 ### Page 4: Storage Path & Server Hostname
+
+<img width="450" alt="Storage Screen" src="https://github.com/user-attachments/assets/ad82814f-6442-419e-b9a3-d61cecdb6c05" />
 
 Configure storage and server settings:
 
@@ -215,6 +224,8 @@ Click **Next** to continue.
 
 ### Page 5: Final Setup
 
+<img width="450" alt="Review and Install Screen" src="https://github.com/user-attachments/assets/9618dfe7-859a-4feb-b494-c7318064e7a8" />
+
 The wizard performs final setup:
 
 1. **Imports Database Schema** - Creates all required tables from `schema.sql`
@@ -224,6 +235,8 @@ The wizard performs final setup:
 A progress indicator shows each step. This takes 10-30 seconds.
 
 When complete, you'll see a success message with a button to log in.
+
+<img width="450" alt="Setup Complete" src="https://github.com/user-attachments/assets/42e17dcf-fe81-49be-b93a-ecd83d15b565" />
 
 Click **Go to Login** to access BBS.
 
