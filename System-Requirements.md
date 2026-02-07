@@ -4,12 +4,13 @@ This page outlines the hardware, software, and network requirements for running 
 
 ## Supported Operating System
 
-**Ubuntu Server 22.04 LTS or newer** is the only officially supported platform.
+**Ubuntu Server 22.04 LTS or newer** is the recommended platform for standard installations.
 
 - Ubuntu Server 22.04 LTS (recommended)
-- Ubuntu Server 24.04 LTS (supported)
+- Ubuntu Server 24.04 LTS (recommended)
+- **Debian** — supported via the [[Docker Installation]] (the Docker image runs on Debian)
 
-**Important:** BBS is designed specifically for Ubuntu Server. Other Linux distributions (Debian, CentOS, RHEL, etc.) are not supported and may encounter compatibility issues with the installer and updater scripts.
+**Important:** The standard installer (`bbs-install`) is designed for Ubuntu Server. Other Linux distributions may encounter compatibility issues with the installer and updater scripts. For non-Ubuntu systems, use the [[Docker Installation]] instead.
 
 ## Hardware Requirements
 
