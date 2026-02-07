@@ -10,9 +10,10 @@ Settings are organized into tabs:
 2. **Email Settings** — SMTP configuration and email notification toggles
 3. **Push Notifications** — Push alerts via Discord, Slack, Telegram, Pushover, and 100+ services
 4. **Templates** — Reusable backup templates
-5. **S3 Backups** — S3 sync global configuration
-6. **Update** — BBS and agent version management
-7. **Borg Version** — Borg binary version control
+5. **Remote Storage** — Remote SSH host configurations (rsync.net, BorgBase, Hetzner, etc.)
+6. **S3 Backups** — S3 sync global configuration
+7. **Update** — BBS and agent version management
+8. **Borg Version** — Borg binary version control
 
 > **Screenshot:** Settings page showing all tabs
 
@@ -480,6 +481,41 @@ Agents install Borg using one of two methods:
 
 ---
 
+## Remote Storage Tab
+
+Configure remote SSH hosts for creating borg repositories on external servers like rsync.net, BorgBase, and Hetzner Storage Box.
+
+### Remote SSH Hosts
+
+This tab displays a list of configured remote SSH host configurations. Each host can be used by multiple repositories across different clients.
+
+### Adding a Host
+
+1. Click **Add Host**
+2. Optionally select a **Provider Preset** (rsync.net, BorgBase, Hetzner) to auto-fill common settings
+3. Fill in:
+   - **Name**: Descriptive name (e.g., "rsync.net Production")
+   - **Host**: Hostname or IP address
+   - **Port**: SSH port (default 22, Hetzner uses 23)
+   - **Username**: SSH username
+   - **Base Path**: Base directory on the remote host (default `./`)
+   - **SSH Private Key**: PEM-format private key (encrypted at rest)
+   - **Remote Borg Path**: Custom borg binary name (e.g., `borg1` for rsync.net)
+4. Click **Add Host**
+
+### Testing Connection
+
+Click the **plug icon** on any host card to test connectivity. BBS will SSH to the host and run `borg --version`, reporting the borg version found or any connection errors.
+
+### Managing Hosts
+
+- **Edit**: Click the pencil icon to modify settings. Leave the SSH key field blank to keep the existing key.
+- **Delete**: Click the trash icon. Deletion is blocked if any repositories reference this host.
+
+See [[Remote Storage]] for full setup guide, provider-specific instructions, and troubleshooting.
+
+---
+
 ## Offsite Storage Tab
 
 Configure global S3-compatible storage for offsite repository sync.
@@ -686,6 +722,7 @@ See [[S3-Offsite-Sync]] troubleshooting section for S3-specific issues.
 ## Related Documentation
 
 - [[Notifications]] — Push and email notification configuration and troubleshooting
+- [[Remote Storage]] — Remote SSH host setup and provider guides
 - [[S3-Offsite-Sync]] — Detailed S3 setup and usage
 - [[Updating-BBS]] — Update procedures for BBS and agents
 - [[User-Management]] — User roles and permissions

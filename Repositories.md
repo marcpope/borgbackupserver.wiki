@@ -1,6 +1,10 @@
 # Repositories
 
-A repository is a BorgBackup storage location on the BBS server that holds deduplicated, compressed backup archives. Each repository belongs to a specific client and contains one or more backup archives (recovery points).
+A repository is a BorgBackup storage location that holds deduplicated, compressed backup archives. Each repository belongs to a specific client and contains one or more backup archives (recovery points).
+
+Repositories can be stored in two locations:
+- **Local**: On the BBS server's filesystem (default)
+- **Remote SSH**: On a remote SSH host like rsync.net, BorgBase, or Hetzner Storage Box (see [[Remote Storage]])
 
 ## What is a Repository?
 
@@ -24,6 +28,15 @@ To create a new repository:
 4. Configure the repository settings
 
 ### Repository Settings
+
+#### Storage Type
+
+Choose where the repository will be stored:
+
+- **Local (this server)**: Repository is created on the BBS server's local disk. This is the default.
+- **Remote SSH**: Repository is created on a remote SSH host. This option only appears if you have configured at least one remote host in [[Settings]] → Remote Storage.
+
+When Remote SSH is selected, a **Remote Host** dropdown appears where you select the target host.
 
 #### Name
 
@@ -69,7 +82,9 @@ For encrypted repositories, you must provide a passphrase:
 
 ## Repository Storage
 
-Repositories are stored on the BBS server filesystem at:
+### Local Repositories
+
+Local repositories are stored on the BBS server filesystem at:
 
 ```
 {storage_path}/{agent_id}/{repo_name}/
@@ -79,6 +94,16 @@ Where:
 - `{storage_path}` is configured in Settings > General (default: `/var/bbs/home`)
 - `{agent_id}` is the unique numeric ID of the client
 - `{repo_name}` is the repository name you specified
+
+### Remote SSH Repositories
+
+Remote SSH repositories are stored on an external SSH host at:
+
+```
+ssh://user@host:port/base_path/repo_name
+```
+
+No data is stored on the BBS server. See [[Remote Storage]] for full setup and provider guides.
 
 ## SSH Access and Security
 
@@ -287,4 +312,4 @@ Always use encryption for production data. Use `repokey-blake2` unless you have 
 
 ---
 
-**Next:** [[Backup-Plans]] | [[Restoring-Files]] | [[S3-Offsite-Sync]]
+**Next:** [[Backup-Plans]] | [[Restoring-Files]] | [[Remote-Storage]] | [[S3-Offsite-Sync]]

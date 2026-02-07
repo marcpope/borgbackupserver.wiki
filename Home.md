@@ -14,6 +14,7 @@ BBS wraps BorgBackup with a user-friendly web interface, automated scheduling, a
 - **Scheduled Backups** - Create automated backup plans with flexible scheduling (hourly, daily, weekly, monthly)
 - **File-Level Restores** - Browse backup archives and restore individual files or entire directories
 - **Database Backups** - Built-in support for MySQL, PostgreSQL, and MongoDB dumps with the Database Backup plugin
+- **Remote SSH Storage** - Create repositories on remote SSH hosts like rsync.net, BorgBase, and Hetzner for direct offsite backups
 - **S3 Offsite Sync** - Automatically sync repositories to Amazon S3, Wasabi, or S3-compatible storage for offsite protection
 - **Multi-User Access** - Role-based access control with admin and read-only user accounts
 - **Two-Factor Authentication** - Secure logins with TOTP-based 2FA
@@ -42,7 +43,8 @@ New to BBS? Start here:
 - [[Restoring Files]] - How to restore files from backups
 - [[Database Backups]] - Configuring database backup plugins
 - [[Plugins]] - Working with the plugin system
-- [[S3 Offsite Sync]] - Setting up offsite synchronization
+- [[Remote Storage]] - Backing up to remote SSH hosts (rsync.net, BorgBase, Hetzner)
+- [[S3 Offsite Sync]] - Setting up S3 offsite synchronization
 
 ### Monitoring
 
@@ -74,4 +76,4 @@ If you encounter issues or have questions:
 
 ## About This Manual
 
-This manual covers BBS version 0.9.x-beta and is continuously updated. Screenshots and examples reflect the current stable release.
+This manual covers BBS version 1.x and is continuously updated. Screenshots and examples reflect the current stable release.

@@ -15,6 +15,7 @@
 * [[Restoring Files]]
 * [[Database Backups]]
 * [[Plugins]]
+* [[Remote Storage]]
 * [[S3 Offsite Sync]]
 
 **Monitoring**
