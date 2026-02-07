@@ -2,7 +2,7 @@
 
 The Dashboard is the main landing page of BBS, accessible at the root route (`/`). It provides an at-a-glance overview of your entire backup infrastructure, including client status, storage usage, recent activity, and upcoming scheduled backups.
 
-> **Screenshot:** Dashboard overview showing stat cards, charts, and activity lists
+![Example Dashboard](https://github.com/user-attachments/assets/de111384-9c9e-4aca-9fe2-002c1a252d9e)
 
 ## Stat Cards
 
