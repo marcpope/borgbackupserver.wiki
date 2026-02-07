@@ -10,11 +10,14 @@ Run BBS in a Docker container — no OS dependencies to install. This is the fas
 
 ## Quick Start
 
+Download the compose file and start the container:
+
 ```bash
-git clone https://github.com/marcpope/borgbackupserver.git
-cd borgbackupserver
+curl -sO https://raw.githubusercontent.com/marcpope/borgbackupserver/main/docker-compose.yml
 docker compose up -d
 ```
+
+The pre-built image (`marcpope/borgbackupserver`) is pulled automatically from Docker Hub.
 
 Get admin credentials from the container logs:
 
@@ -148,27 +151,23 @@ SSH host keys are stored on the persistent volume (`/var/bbs/.ssh-host-keys/`). 
 
 ## Updates
 
-Updates can be applied two ways:
-
-### From the Web UI
-
-Navigate to **Settings > Updates** and click **Check for Updates**. If a new version is available, click **Update Now**.
-
-### By Restarting the Container
+Pull the latest image and recreate the container:
 
 ```bash
-docker compose restart
+docker compose pull
+docker compose up -d
 ```
 
-On each start, the container pulls the latest release from GitHub (or the version specified in `BBS_VERSION`) and runs any pending database migrations automatically.
+The new container starts with the updated code and runs any pending database migrations automatically.
+
+You can also update from the web UI: navigate to **Settings > Updates** and click **Check for Updates**.
 
 ### Pinning a Version
 
 To pin to a specific release instead of always getting the latest:
 
 ```yaml
-environment:
-  - BBS_VERSION=v1.2.1
+image: marcpope/borgbackupserver:v1.2.1
 ```
 
 ## Reverse Proxy Setup
@@ -223,6 +222,23 @@ docker compose start
 docker compose stop
 docker run --rm -v bbs-data:/data -v $(pwd):/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/bbs-backup.tar.gz -C /data"
 docker compose start
+```
+
+## Building from Source
+
+To build the Docker image locally instead of pulling from Docker Hub:
+
+```bash
+git clone https://github.com/marcpope/borgbackupserver.git
+cd borgbackupserver
+docker compose up -d --build
+```
+
+Or uncomment the `build` line in `docker-compose.yml` and comment out the `image` line:
+
+```yaml
+# image: marcpope/borgbackupserver:latest
+build: .
 ```
 
 ## Troubleshooting
