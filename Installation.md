@@ -148,8 +148,6 @@ The setup wizard guides you through initial configuration:
 
 ### Page 1: Welcome & System Check
 
-> **Screenshot:** Setup wizard welcome page showing system requirements checklist
-
 The wizard verifies:
 - PHP version (8.1+)
 - Required PHP extensions
@@ -167,8 +165,6 @@ All checks must pass (green checkmarks) before proceeding.
 Click **Next** to continue.
 
 ### Page 2: Database Connection
-
-> **Screenshot:** Database connection form with host, database name, username, password fields
 
 Enter MySQL connection details:
 
@@ -188,8 +184,6 @@ Click **Next** to continue.
 
 ### Page 3: Administrator Account
 
-> **Screenshot:** Admin account creation form with name, email, password fields
-
 Create the primary administrator account:
 
 - **Name:** Your full name
@@ -204,8 +198,6 @@ This account will have full administrative access to BBS.
 Click **Next** to continue.
 
 ### Page 4: Storage Path & Server Hostname
-
-> **Screenshot:** Storage configuration form with repository path and hostname fields
 
 Configure storage and server settings:
 
@@ -223,8 +215,6 @@ Click **Next** to continue.
 
 ### Page 5: Final Setup
 
-> **Screenshot:** Final setup page showing progress indicators for schema import and configuration
-
 The wizard performs final setup:
 
 1. **Imports Database Schema** - Creates all required tables from `schema.sql`
@@ -234,8 +224,6 @@ The wizard performs final setup:
 A progress indicator shows each step. This takes 10-30 seconds.
 
 When complete, you'll see a success message with a button to log in.
-
-> **Screenshot:** Setup complete success message with "Go to Login" button
 
 Click **Go to Login** to access BBS.
 
@@ -247,7 +235,7 @@ Click **Go to Login** to access BBS.
 2. Log in with the administrator email and password you created in Step 3
 3. You'll see the BBS dashboard (initially empty)
 
-> **Screenshot:** Empty dashboard after first login
+![Empty Dashboard](https://github.com/user-attachments/assets/e66e8020-264b-40eb-8199-5b8be784fedb)
 
 ### Add Your First Client
 
@@ -257,7 +245,7 @@ See the [[Getting Started]] guide for a quick walkthrough of:
 - Creating a repository
 - Configuring your first backup plan
 
-### Verify Cron Job
+### Verify Cron Job (if having problems)
 
 Ensure the BBS scheduler is running:
 
@@ -310,7 +298,7 @@ Use the server's IP address or internal hostname.
 
 ### Agent Setup
 
-When installing agents on LAN clients, use the HTTP URL:
+When installing agents on LAN clients, use the HTTP URL or just copy the link from the Install Tab of the Client Detail page.
 
 ```bash
 sudo python3 bbs-agent.py --server http://192.168.1.100 --api-key YOUR_API_KEY
