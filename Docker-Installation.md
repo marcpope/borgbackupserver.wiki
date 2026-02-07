@@ -167,7 +167,7 @@ You can also update from the web UI: navigate to **Settings > Updates** and clic
 To pin to a specific release instead of always getting the latest:
 
 ```yaml
-image: marcpope/borgbackupserver:v1.2.1
+image: marcpope/borgbackupserver:v1.2.2
 ```
 
 ## Reverse Proxy Setup
