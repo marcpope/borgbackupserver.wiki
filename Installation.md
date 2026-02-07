@@ -1,6 +1,17 @@
 # Installation
 
-This guide walks through installing BBS on a fresh Ubuntu Server.
+BBS can be installed two ways:
+
+- **[[Standard Installation|Installation#standard-installation]]** — directly on an Ubuntu Server with the automated installer
+- **[[Docker Installation]]** — single container with everything included, no OS dependencies
+
+Both methods support local and [[Remote Storage|Remote Storage]] (SSH) repository storage.
+
+---
+
+# Standard Installation
+
+This section walks through installing BBS on a fresh Ubuntu Server.
 
 ## Prerequisites
 
@@ -372,6 +383,7 @@ Once installation is complete:
 2. Configure [[Settings]] (SMTP, timezone, etc.)
 3. Set up [[Two-Factor Authentication]]
 4. Add clients and create backup plans
+5. Optionally configure [[Remote Storage]] to back up directly to remote SSH hosts like rsync.net, BorgBase, or Hetzner
 
 ## Uninstallation
 

@@ -30,7 +30,8 @@ BBS wraps BorgBackup with a user-friendly web interface, automated scheduling, a
 New to BBS? Start here:
 
 - [[System Requirements]] - Hardware and software requirements
-- [[Installation]] - Step-by-step installation guide
+- [[Installation]] - Step-by-step installation guide (standard Ubuntu install)
+- [[Docker Installation]] - Run BBS in a Docker container
 - [[Getting Started]] - Quick-start guide to creating your first backup
 
 ### Daily Use

@@ -4,6 +4,7 @@
 * [[Home]]
 * [[System Requirements]]
 * [[Installation]]
+* [[Docker Installation]]
 * [[Getting Started]]
 
 **Using BBS**

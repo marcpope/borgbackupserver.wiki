@@ -34,9 +34,16 @@ For servers managing 10+ clients or repositories larger than 500GB, consider 8GB
 
 ### Storage
 
-Storage requirements depend heavily on the total data volume being backed up. BBS stores BorgBackup repositories on the server, so plan accordingly.
+Storage requirements depend on how you configure your repositories. BBS supports two storage modes:
 
-#### Capacity Planning
+- **Local repositories** — stored on the BBS server's disk (default)
+- **Remote SSH repositories** — stored on a remote host like rsync.net, BorgBase, or Hetzner (see [[Remote Storage]])
+
+You can mix both modes — some repositories local, others remote.
+
+#### Local Repository Storage
+
+When using local repositories, the BBS server stores all BorgBackup repository data on its own disk. Plan storage accordingly:
 
 - **Minimum:** 50 GB for system and BBS software
 - **Recommended:** 2-3x the total size of all data being backed up across all clients
@@ -49,9 +56,15 @@ Storage requirements depend heavily on the total data volume being backed up. BB
 
 **Example:** If backing up 500GB of data across 5 clients, plan for at least 1-1.5TB of storage on the BBS server.
 
+#### Remote SSH Repository Storage
+
+When using remote SSH repositories, backup data is stored entirely on the remote host — no repository data is stored on the BBS server. However, the BBS server still stores **catalog metadata** (file listings and archive indexes) in its MySQL database so that the file browser and search remain fully functional for restores. This metadata is relatively small — typically a few MB per archive depending on the number of files.
+
+For a fully remote setup, the BBS server itself only needs enough disk for the operating system, BBS application, MySQL database, and catalog metadata. A 50 GB disk is sufficient even when managing many terabytes of remote backup data.
+
 #### Storage Configuration Recommendations
 
-1. **Separate Partition for Repositories**
+1. **Separate Partition for Repositories** (local repos)
    - Mount a dedicated partition or volume at `/var/bbs/home` (the default repository storage path)
    - Prevents backup growth from filling the root filesystem
    - Makes capacity expansion easier (resize partition or add new disk)
@@ -65,7 +78,7 @@ Storage requirements depend heavily on the total data volume being backed up. BB
 3. **RAID/Redundancy**
    - Use RAID 1, RAID 10, or hardware RAID for fault tolerance
    - BBS does not provide storage-level redundancy; hardware failure can result in data loss
-   - Consider offsite sync to S3 for additional protection (see [[S3 Offsite Sync]])
+   - Consider offsite sync to S3 for additional protection (see [[S3 Offsite Sync]]) or use [[Remote Storage]] for geographic redundancy
 
 ## Network Requirements
 
