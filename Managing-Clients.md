@@ -96,7 +96,7 @@ For each plugin:
 
 ### Repositories Tab
 
-![Repo Tab](<https://github.com/user-attachments/assets/32b990c3-a976-41ac-b40b-cd10b691c8c2)
+![Repo Tab](https://github.com/user-attachments/assets/32b990c3-a976-41ac-b40b-cd10b691c8c2)
 
 Lists all BorgBackup repositories configured for this client. See [[Repositories]] for detailed information about creating and managing repositories.
 
