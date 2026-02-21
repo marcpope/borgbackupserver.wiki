@@ -107,6 +107,7 @@ All persistent data lives in a single Docker volume (`bbs-data`) mounted at `/va
 |------|----------|
 | `/var/bbs/home/` | Borg repositories — one directory per client |
 | `/var/bbs/mysql/` | MariaDB database files |
+| `/var/bbs/clickhouse/` | ClickHouse catalog database (file-level search index) |
 | `/var/bbs/backups/` | Server self-backup archives |
 | `/var/bbs/cache/` | Borg cache (speeds up backup operations) |
 
