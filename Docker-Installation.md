@@ -135,13 +135,12 @@ The application code and all dependencies are baked into the Docker image at bui
 
 1. **Starts SSH server** — for agent borg connections
 2. **Starts MariaDB** — initializes the data directory on first run
-3. **Starts ClickHouse** — catalog search engine
-4. **Creates `.env` configuration** — auto-generated on first run
-5. **Imports database schema** — on fresh installs only
-6. **Runs migrations** — applies any pending database migrations
-7. **Recreates SSH users** — restores client SSH users from the persistent volume
-8. **Starts cron scheduler** — runs the backup job queue every minute
-9. **Starts Apache** — serves the web UI
+3. **Creates `.env` configuration** — auto-generated on first run
+4. **Imports database schema** — on fresh installs only
+5. **Runs migrations** — applies any pending database migrations
+6. **Recreates SSH users** — restores client SSH users from the persistent volume
+7. **Starts cron scheduler** — runs the backup job queue every minute
+8. **Starts Apache** — serves the web UI
 
 ### SSH Host Key Persistence
 
