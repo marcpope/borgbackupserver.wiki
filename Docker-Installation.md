@@ -47,7 +47,6 @@ All configuration is done through environment variables in `docker-compose.yml`:
 |----------|---------|-------------|
 | `APP_URL` | `http://localhost:8080` | Public URL used by browsers and agents to reach BBS |
 | `SSH_PORT` | `2222` | SSH port for borg connections — must match the host-side port mapping |
-| `BBS_VERSION` | `latest` | Release tag (e.g. `v1.2.1`), or `main` for development builds |
 | `ADMIN_PASS` | *(auto-generated)* | Admin password — only used on first run. Omit to auto-generate (shown in logs) |
 
 ### Setting a Custom Admin Password
@@ -132,18 +131,17 @@ This is especially useful with Docker deployments where local storage may be lim
 
 ## What Happens on Startup
 
-The container's entrypoint script handles everything automatically on each start:
+The application code and all dependencies are baked into the Docker image at build time — no downloads occur at runtime. The container's entrypoint script handles runtime setup on each start:
 
 1. **Starts SSH server** — for agent borg connections
 2. **Starts MariaDB** — initializes the data directory on first run
-3. **Clones or updates BBS** — pulls the specified version from GitHub
-4. **Installs Composer dependencies** — PHP libraries
-5. **Creates `.env` configuration** — auto-generated on first run
-6. **Imports database schema** — on fresh installs only
-7. **Runs migrations** — applies any pending database migrations
-8. **Recreates SSH users** — restores client SSH users from the persistent volume
-9. **Starts cron scheduler** — runs the backup job queue every minute
-10. **Starts Apache** — serves the web UI
+3. **Starts ClickHouse** — catalog search engine
+4. **Creates `.env` configuration** — auto-generated on first run
+5. **Imports database schema** — on fresh installs only
+6. **Runs migrations** — applies any pending database migrations
+7. **Recreates SSH users** — restores client SSH users from the persistent volume
+8. **Starts cron scheduler** — runs the backup job queue every minute
+9. **Starts Apache** — serves the web UI
 
 ### SSH Host Key Persistence
 
@@ -158,9 +156,9 @@ docker compose pull
 docker compose up -d
 ```
 
-The new container starts with the updated code and runs any pending database migrations automatically.
+The new image includes the updated application code. On startup, any pending database migrations are applied automatically. Your data is stored on the Docker volume and is preserved across updates.
 
-You can also update from the web UI: navigate to **Settings > Updates** and click **Check for Updates**.
+You can check for available updates from the web UI at **Settings > Updates**.
 
 ### Pinning a Version
 
