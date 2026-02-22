@@ -39,6 +39,7 @@ New to BBS? Start here:
 - [[Dashboard]] - Overview of the main dashboard
 - [[Managing Clients]] - Adding and configuring client machines
 - [[Agent Setup]] - Installing and configuring the BBS agent on client machines
+- [[macOS Agent Setup]] - Installing the agent on macOS with Full Disk Access
 - [[Repositories]] - Creating and managing BorgBackup repositories
 - [[Backup Plans]] - Setting up automated backup schedules
 - [[Restoring Files]] - How to restore files from backups

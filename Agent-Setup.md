@@ -13,6 +13,8 @@ The BBS agent:
 - **Updates** itself and BorgBackup when instructed by the server
 - **Sends** system metrics (hostname, OS version, uptime, storage usage) as heartbeats
 
+> **macOS users:** See the dedicated [[macOS Agent Setup]] guide for Mac-specific instructions including Full Disk Access configuration.
+
 ## Requirements
 
 Before installing the agent, ensure the client machine meets these requirements:
