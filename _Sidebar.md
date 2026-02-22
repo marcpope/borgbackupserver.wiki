@@ -10,7 +10,7 @@
 **Using BBS**
 * [[Dashboard]]
 * [[Managing Clients]]
-* [[Agent Setup]]
+* [[Linux Agent Setup]]
 * [[macOS Agent Setup]]
 * [[Repositories]]
 * [[Backup Plans]]
