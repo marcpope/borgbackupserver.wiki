@@ -14,6 +14,8 @@ The BBS agent:
 - **Sends** system metrics (hostname, OS version, uptime, storage usage) as heartbeats
 
 > **macOS users:** See the dedicated [[macOS Agent Setup]] guide for Mac-specific instructions including Full Disk Access configuration.
+>
+> **Windows users:** See the [[Windows Agent Setup]] guide for the Windows PowerShell installer and Windows Service setup.
 
 ## Requirements
 

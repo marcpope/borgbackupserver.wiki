@@ -12,6 +12,7 @@
 * [[Managing Clients]]
 * [[Linux Agent Setup]]
 * [[macOS Agent Setup]]
+* [[Windows Agent Setup]]
 * [[Repositories]]
 * [[Backup Plans]]
 * [[Restoring Files]]
