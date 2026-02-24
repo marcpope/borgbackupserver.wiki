@@ -248,7 +248,7 @@ Click **Go to Login** to access BBS.
 2. Log in with the administrator email and password you created in Step 3
 3. You'll see the BBS dashboard (initially empty)
 
-![Empty Dashboard](https://github.com/user-attachments/assets/e66e8020-264b-40eb-8199-5b8be784fedb)
+![Empty Dashboard](https://www.borgbackupserver.com/borg-backup-server.png)
 
 ### Add Your First Client
 
