@@ -1,5 +1,9 @@
 # Windows Agent Setup
 
+
+<img width="50%" alt="Borg Backup Server for NATIVE Windows Backup Progress" src="https://github.com/user-attachments/assets/95113dab-a326-46a4-9f50-c311f8a0de6e" />
+
+
 > **Pre-Release Software:** Windows agent support is currently in pre-release and should only be used for testing on non-production workloads. We'd love your feedback — please report issues or share your experience at [github.com/marcpope/borgbackupserver/issues](https://github.com/marcpope/borgbackupserver/issues).
 
 This guide covers installing and configuring the BBS backup agent on Windows. The agent runs as a Windows Service and includes a bundled Python runtime — no additional software needs to be installed.
