@@ -135,14 +135,15 @@ See [[Installation]] for the automated installation process.
 
 ## Client Machine Requirements
 
-Machines being backed up (clients) need:
+Machines being backed up (clients) need **network access** to the BBS server on ports 22 (SSH) and 443 (HTTPS). The BBS agent handles everything else — BorgBackup is installed automatically.
 
-- **Python 3.6+** (for running the BBS agent)
-- **Network access** to the BBS server on ports 22 and 443
-- **SSH client** (standard on Linux/macOS, available via WSL/Cygwin on Windows)
-- **Sufficient disk space** for temporary database dumps (if using Database Backup plugin)
+| Platform | Requirements | Setup Guide |
+|----------|-------------|-------------|
+| **Linux** | Python 3.6+, root/sudo access | [[Linux Agent Setup]] |
+| **macOS** | Python 3 (included with macOS), Full Disk Access | [[macOS Agent Setup]] |
+| **Windows** | Windows 10/11 64-bit, Administrator access | [[Windows Agent Setup]] |
 
-The BBS agent (`bbs-agent.py`) is a lightweight Python script with minimal dependencies. See [[Agent Setup]] for installation instructions.
+If using the **Database Backup plugin**, clients also need sufficient disk space for temporary database dumps.
 
 ## Browser Requirements
 
