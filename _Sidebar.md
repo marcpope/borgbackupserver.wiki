@@ -14,6 +14,7 @@
 * [[macOS Agent Setup]]
 * [[Windows Agent Setup]]
 * [[Repositories]]
+* [[Storage Setup]]
 * [[Backup Plans]]
 * [[Restoring Files]]
 * [[Database Backups]]

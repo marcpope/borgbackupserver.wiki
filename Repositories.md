@@ -87,13 +87,15 @@ For encrypted repositories, you must provide a passphrase:
 Local repositories are stored on the BBS server filesystem at:
 
 ```
-{storage_path}/{agent_id}/{repo_name}/
+{storage_location_path}/{agent_id}/{repo_name}/
 ```
 
 Where:
-- `{storage_path}` is configured in Settings > General (default: `/var/bbs/home`)
+- `{storage_location_path}` is the path of the assigned storage location (default: `/var/bbs/home`). See [[Storage Setup]] for configuring multiple storage locations.
 - `{agent_id}` is the unique numeric ID of the client
 - `{repo_name}` is the repository name you specified
+
+When creating a local repository, you can choose which storage location to use if multiple locations are configured. This allows you to spread repositories across different disks, NFS mounts, or other storage backends.
 
 ### Remote SSH Repositories
 
