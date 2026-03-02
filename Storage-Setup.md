@@ -1,5 +1,8 @@
 # Storage Setup
 
+> [!NOTE]
+> This is a pre-release feature for testing purposes.
+
 BBS supports multiple storage locations, allowing you to spread repositories across different disks, mount points, or network storage. Each repository can be assigned to a specific storage location when it is created.
 
 ## Overview
