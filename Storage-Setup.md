@@ -1,8 +1,5 @@
 # Storage Setup
 
-> [!NOTE]
-> This is a pre-release feature for testing purposes.
-
 BBS supports multiple storage locations, allowing you to spread repositories across different disks, mount points, or network storage. Each repository can be assigned to a specific storage location when it is created.
 
 ## Overview
@@ -24,9 +21,9 @@ Each storage location defines a filesystem path where BBS can create borg reposi
 {storage_location_path}/{agent_id}/{repo_name}/
 ```
 
-The **default** storage location is used automatically when only one location exists or when no location is selected.
+The **default** storage location (`/var/bbs/home`) is where agent SSH home directories live. Non-default locations are used for additional repository storage only — agent home directories always remain on the default location.
 
-Agents connect to repositories over SSH. For repositories on non-default storage locations, BBS uses absolute SSH paths so that `borg serve` can access the correct directory.
+Agents connect to repositories over SSH. For repositories on non-default storage locations, BBS uses absolute SSH paths and configures `bbs-ssh-gate` to allow borg access to the additional paths.
 
 ## Managing Storage Locations
 
@@ -44,7 +41,7 @@ Navigate to **Storage** in the sidebar (admin only). This page shows:
 2. Click **Add Location**
 3. Fill in:
    - **Label**: A descriptive name (e.g., "SSD Array", "NFS Backup Volume", "Secondary Disk")
-   - **Path**: The absolute filesystem path (e.g., `/mnt/storage2`). This directory must exist and be writable.
+   - **Path**: The absolute filesystem path (e.g., `/mnt/storage2`). This directory must exist and be accessible.
    - **Default**: Check this to make it the default location for new repositories. Only one location can be the default.
 4. Click **Create**
 
@@ -79,13 +76,9 @@ If only one storage location exists, the dropdown is hidden and the default loca
 
 ---
 
-## Setup Guides
+## Setup: Adding a Second Local Disk
 
-### Bare Metal / VM Installation
-
-On a standard BBS server installation, the default storage location is created automatically from the `storage_path` setting (usually `/var/bbs/home`).
-
-#### Adding a Second Local Disk
+### Bare Metal / VM
 
 1. **Mount the disk on the server**:
 
@@ -93,10 +86,11 @@ On a standard BBS server installation, the default storage location is created a
    # Identify the disk
    lsblk
 
-   # Create a mount point
-   mkdir -p /mnt/disk2
+   # Create filesystem if needed
+   mkfs.ext4 /dev/sdb1
 
-   # Mount the disk (replace /dev/sdb1 with your actual partition)
+   # Create mount point and mount
+   mkdir -p /mnt/disk2
    mount /dev/sdb1 /mnt/disk2
 
    # Add to /etc/fstab for persistence across reboots
@@ -113,64 +107,12 @@ On a standard BBS server installation, the default storage location is created a
 3. **Create repositories on the new disk**:
    - Go to any client, click **Add Repository**
    - Select the new storage location from the dropdown
-   - Create the repository as normal
 
-#### Adding an NFS Mount
+### Docker
 
-1. **Install NFS client** (if not already installed):
+1. **Mount the disk on the Docker host** (same as above).
 
-   ```bash
-   apt install nfs-common
-   ```
-
-2. **Create the mount point and mount the share**:
-
-   ```bash
-   mkdir -p /mnt/nfs-backup
-
-   # Mount the NFS share
-   mount 192.168.1.100:/mnt/pool/backups /mnt/nfs-backup
-
-   # Add to /etc/fstab for persistence
-   echo "192.168.1.100:/mnt/pool/backups  /mnt/nfs-backup  nfs  defaults,_netdev  0  0" >> /etc/fstab
-   ```
-
-   Replace `192.168.1.100:/mnt/pool/backups` with your NFS server address and export path.
-
-3. **Verify the mount is writable**:
-
-   ```bash
-   touch /mnt/nfs-backup/test && rm /mnt/nfs-backup/test && echo "OK"
-   ```
-
-4. **Add the storage location in BBS**:
-   - Go to **Storage** in the sidebar
-   - Click **Add Location**
-   - Label: `NFS Backup Volume`
-   - Path: `/mnt/nfs-backup`
-   - Click **Create**
-
-5. **Create repositories as normal**, selecting the NFS location from the dropdown.
-
-> **NFS Tip**: If you encounter permission errors when creating repositories, check that your NFS export does not have `root_squash` enabled (or configure `no_root_squash` for the BBS server's IP). BBS needs root access to create user-owned directories on the mount.
-
----
-
-### Docker Installation
-
-In Docker, additional storage paths must be **volume-mounted into the container** before BBS can use them. The path inside the container must match the path you configure in the BBS UI.
-
-#### Adding a Second Local Disk
-
-1. **Mount the disk on the Docker host**:
-
-   ```bash
-   mkdir -p /mnt/disk2
-   mount /dev/sdb1 /mnt/disk2
-   echo "/dev/sdb1  /mnt/disk2  ext4  defaults  0  2" >> /etc/fstab
-   ```
-
-2. **Add the volume mount to the container's `docker-compose.yml`**:
+2. **Add the volume mount to `docker-compose.yml`**:
 
    ```yaml
    services:
@@ -188,84 +130,205 @@ In Docker, additional storage paths must be **volume-mounted into the container*
    docker compose up -d
    ```
 
-4. **Add the storage location in BBS**:
-   - Go to **Storage** in the sidebar
-   - Click **Add Location**
-   - Label: `Secondary Disk`
-   - Path: `/mnt/disk2`
-   - Click **Create**
-
-5. **Create repositories on the new location** from any client's detail page.
-
-#### Adding an NFS Mount
-
-1. **Install NFS client on the Docker host** (not inside the container):
-
-   ```bash
-   apt install nfs-common
-   ```
-
-2. **Mount the NFS share on the Docker host**:
-
-   ```bash
-   mkdir -p /mnt/nfs-backup
-   mount 192.168.1.100:/mnt/pool/backups /mnt/nfs-backup
-   echo "192.168.1.100:/mnt/pool/backups  /mnt/nfs-backup  nfs  defaults,_netdev  0  0" >> /etc/fstab
-   ```
-
-   Replace `192.168.1.100:/mnt/pool/backups` with your NFS server address and export path.
-
-3. **Verify the mount is writable**:
-
-   ```bash
-   touch /mnt/nfs-backup/test && rm /mnt/nfs-backup/test && echo "OK"
-   ```
-
-4. **Add the volume mount to the container's `docker-compose.yml`**:
-
-   ```yaml
-   services:
-     bbs:
-       volumes:
-         - /var/bbs/home:/var/bbs/home            # existing default volume
-         - /mnt/nfs-backup:/mnt/nfs-backup        # NFS storage location
-   ```
-
-5. **Restart the container**:
-
-   ```bash
-   docker compose up -d
-   ```
-
-6. **Add the storage location in BBS**:
-   - Go to **Storage** in the sidebar
-   - Click **Add Location**
-   - Label: `NFS Backup Volume`
-   - Path: `/mnt/nfs-backup`
-   - Click **Create**
-
-7. **Create repositories as normal**, selecting the NFS location from the dropdown.
-
-> **Important**: The NFS share is mounted on the Docker host, then bind-mounted into the container. Do not try to mount NFS directly inside the container.
+4. **Add the storage location in BBS** (same as bare metal — Storage > Add Location > path `/mnt/disk2`).
 
 ---
 
-## NFS Considerations
+## Setup: NFS Network Storage
 
-When using NFS storage locations, keep in mind:
+NFS allows you to store borg repositories on a remote file server (NAS, SAN, or another Linux machine). This is the most common way to add large, expandable storage to BBS.
 
-- **root_squash**: NFS servers often map root to `nobody` by default, which prevents BBS from creating user-owned directories. Configure `no_root_squash` for the BBS server's IP in your NFS exports, or set the NFS share permissions to be world-writable (`chmod 777`).
-- **Network reliability**: NFS mounts depend on network connectivity. If the NFS server goes offline, backup and restore operations targeting that location will fail. Local repositories on other storage locations are not affected.
-- **Performance**: NFS adds network latency to every disk operation. For best performance, use a low-latency connection (same LAN, 10GbE) between the BBS server and the NFS server.
-- **Locking**: BorgBackup uses file locks for repository safety. NFS supports file locking (NLM), but stale locks can occur if the BBS server loses network connectivity during an operation. Use **Break Lock** on the repository if needed.
+### Requirements
+
+- The NFS server must be accessible from the BBS server over the network
+- The NFS share must be configured to allow **full read/write access** from the BBS server
+- Network latency should be low (same LAN recommended)
+
+### Step 1: Configure the NFS Server
+
+The NFS server must allow the BBS server to write files as any user. The exact configuration depends on your NFS server type.
+
+#### Synology NAS
+
+1. **Enable NFS**: Go to **Control Panel > File Services > NFS** and check **Enable NFS service**
+
+2. **Create a shared folder** for BBS (e.g., `bbs-storage`):
+   - Go to **Control Panel > Shared Folder > Create**
+   - Name: `bbs-storage`
+   - Leave all other settings as defaults
+
+3. **Add an NFS permission rule**:
+   - Go to **Control Panel > Shared Folder** > select `bbs-storage` > click **Edit**
+   - Go to the **NFS Permissions** tab
+   - Click **Create** and configure:
+     - **Hostname or IP**: Enter the BBS server's IP address (e.g., `192.168.1.50`) or subnet (e.g., `192.168.1.0/24`)
+     - **Privilege**: `Read/Write`
+     - **Squash**: **`Map all users to admin`** *(this is critical — see note below)*
+     - **Security**: `sys`
+     - Check **Allow connections from non-privileged ports** (required for Docker and some Linux clients)
+     - Check **Allow users to access mounted subfolders**
+   - Click **OK**, then **Save**
+
+> [!IMPORTANT]
+> **The Squash setting must be "Map all users to admin"**. BBS creates multiple Unix users (one per client) with different UIDs. These UIDs do not exist on the Synology. "Map all users to admin" maps all NFS operations to the Synology admin user, which has full access to the shared folder. Other squash options will cause "Permission denied" errors.
+
+#### TrueNAS / FreeNAS
+
+1. Go to **Sharing > Unix Shares (NFS)** > **Add**
+2. Select the dataset path
+3. Under **Advanced Options**:
+   - **Mapall User**: `root`
+   - **Mapall Group**: `wheel`
+4. Under **Networks**, add the BBS server's IP or subnet
+5. Save
+
+#### Generic Linux NFS Server
+
+Edit `/etc/exports`:
+
+```
+/srv/bbs-storage  192.168.1.50(rw,sync,no_subtree_check,no_root_squash)
+```
+
+Replace `192.168.1.50` with the BBS server's IP. Then apply:
+
+```bash
+exportfs -ra
+```
+
+> **Security note**: `no_root_squash` allows the BBS server's root user to write as root on the NFS share. Restrict access to the BBS server's IP only.
+
+### Step 2: Mount the NFS Share on the BBS Server
+
+#### Bare Metal / VM
+
+```bash
+# Install NFS client
+apt install nfs-common
+
+# Create mount point
+mkdir -p /mnt/nfs-backup
+
+# Mount (replace with your NFS server IP and export path)
+mount -t nfs 192.168.1.100:/volume1/bbs-storage /mnt/nfs-backup
+
+# Verify it works
+touch /mnt/nfs-backup/test && rm /mnt/nfs-backup/test && echo "Mount OK"
+
+# Add to /etc/fstab for persistence
+echo "192.168.1.100:/volume1/bbs-storage  /mnt/nfs-backup  nfs  defaults,_netdev  0  0" >> /etc/fstab
+```
+
+#### Docker
+
+For Docker, you have two options:
+
+**Option A: Docker NFS volume (recommended)**
+
+Add to your `docker-compose.yml`:
+
+```yaml
+services:
+  bbs:
+    volumes:
+      - nfs-storage:/mnt/nfs-backup
+
+volumes:
+  nfs-storage:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: addr=192.168.1.100,rw,nfsvers=3,nolock
+      device: ":/volume1/bbs-storage"
+```
+
+Replace `192.168.1.100` and `/volume1/bbs-storage` with your NFS server IP and export path.
+
+**Option B: Host mount (bind mount into container)**
+
+Mount the NFS share on the Docker host first, then bind-mount it:
+
+```yaml
+services:
+  bbs:
+    volumes:
+      - /mnt/nfs-backup:/mnt/nfs-backup
+```
+
+Option A is simpler (Docker manages the mount). Option B gives you more control over mount options.
+
+Restart the container after changing `docker-compose.yml`:
+
+```bash
+docker compose up -d
+```
+
+### Step 3: Add the Storage Location in BBS
+
+1. Go to **Storage** in the sidebar
+2. Click **Add Location**
+3. Label: `NFS Backup Volume` (or whatever you prefer)
+4. Path: `/mnt/nfs-backup` (must match the mount point inside the container for Docker)
+5. Click **Create**
+
+### Step 4: Create Repositories
+
+Go to any client's detail page, click **Add Repository**, select the NFS storage location, and create the repository. BBS will initialize the borg repository on the NFS share automatically.
+
+---
+
+## NFS Troubleshooting
+
+### "Permission denied" when creating a repository
+
+**Cause**: The NFS server is blocking write access from the BBS server's users.
+
+**Fix**: Check your NFS server's squash/mapping settings:
+- **Synology**: Set Squash to **"Map all users to admin"** on the NFS permission rule
+- **TrueNAS**: Set **Mapall User** to `root`
+- **Linux**: Add `no_root_squash` to the export options in `/etc/exports`
+
+Also ensure the NFS permission rule includes the correct IP address of the BBS server.
+
+### "Permission denied" on Synology despite correct settings
+
+If you've changed squash settings and still get errors, old files created under a previous squash setting may have incompatible ownership. Delete the contents of the shared folder on the Synology (via File Station or SSH) and retry from BBS.
+
+For Synology, also verify:
+- **Allow connections from non-privileged ports** is checked (required for Docker)
+- **Allow users to access mounted subfolders** is checked
+- The shared folder **Permission** tab grants the `admin` user **Read & Write** access
+
+### NFS mount times out or fails
+
+```bash
+# Test basic connectivity
+ping 192.168.1.100
+
+# Test NFS port (2049)
+nc -zv 192.168.1.100 2049
+
+# Try mounting with verbose output
+mount -t nfs -v 192.168.1.100:/volume1/bbs-storage /mnt/nfs-backup
+```
+
+Check firewall rules on both the NFS server and the BBS server. NFS requires ports 111 (rpcbind) and 2049 (nfsd).
+
+### Stale file locks after network interruption
+
+If NFS connectivity is lost during a backup, borg may leave stale lock files. Use **Break Lock** on the repository detail page in BBS to clear them.
+
+---
 
 ## Best Practices
 
 - **Keep the default location on fast local storage** for the best backup and restore performance
-- **Use additional locations for overflow or archival storage** when local disk space runs low
+- **Use NFS/additional locations for overflow or archival storage** when local disk space runs low
 - **Label locations clearly** so operators know which physical disk or mount they refer to
 - **Monitor disk usage** on the Storage page — each location card shows used/free space
-- **Test restores** from repositories on new storage locations to verify everything works end-to-end before relying on them for production backups
+- **Use the same LAN** for NFS connections — avoid routing NFS over WAN or VPN links
+- **Test a full backup and restore** on NFS storage before relying on it for production
+- **Add `/etc/fstab` entries** (or Docker volume config) so NFS mounts survive reboots
 
 ---
 
