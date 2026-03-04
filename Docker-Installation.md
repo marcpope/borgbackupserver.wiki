@@ -8,6 +8,8 @@ Run BBS in a Docker container — no OS dependencies to install. This is the fas
 - **2 GB RAM** minimum (4 GB+ recommended)
 - **Two available ports**: one for the web UI (default 8080) and one for SSH/borg connections (default 2222)
 
+> **ARM note**: BBS runs on both x86_64 and ARM64 (Apple Silicon, Raspberry Pi 4+, etc.). However, ClickHouse — used for the file-level search catalog — does not support older ARM chips (ARMv8.0). BBS works fine without ClickHouse; you just won't have file-level browsing on the Restore page (you can still restore by typing paths manually).
+
 ## Quick Start
 
 Download the compose file and start the container:
@@ -108,10 +110,14 @@ All persistent data lives in a single Docker volume (`bbs-data`) mounted at `/va
 | `/var/bbs/home/` | Borg repositories — one directory per client |
 | `/var/bbs/mysql/` | MariaDB database files |
 | `/var/bbs/clickhouse/` | ClickHouse catalog database (file-level search index) |
+| `/var/bbs/config/` | Application `.env` file (contains encryption key — do not lose) |
 | `/var/bbs/backups/` | Server self-backup archives |
 | `/var/bbs/cache/` | Borg cache (speeds up backup operations) |
+| `/var/bbs/.ssh-host-keys/` | SSH host keys (persisted so agents don't see host key warnings after updates) |
 
 Each registered client gets its own SSH user and home directory under `/var/bbs/home/`. Borg repositories are created inside each client's home directory. This is all handled automatically when you add a client through the web UI.
+
+> **Important**: The `.env` file at `/var/bbs/config/.env` contains the `APP_KEY` which encrypts SSH keys and S3 credentials stored in the database. If this key is lost, all encrypted data becomes unrecoverable. This file is created on first run and stored on the persistent volume.
 
 ### Bind Mount (Specific Disk)
 
@@ -122,7 +128,64 @@ volumes:
   - /path/to/your/storage:/var/bbs
 ```
 
-This is useful when you want repositories on a large dedicated disk. Ensure the directory exists and has appropriate permissions before starting the container.
+Remove the `volumes:` section at the bottom of the compose file (the `bbs-data:` volume definition) when using a bind mount.
+
+This is useful when you want repositories on a large dedicated disk. Ensure the directory exists before starting the container.
+
+### Additional Storage (NFS / Multiple Disks)
+
+BBS supports **multiple storage locations**, letting you spread repositories across different disks or NFS mounts. The default location (`/var/bbs/home`) stores client home directories. Additional locations are used for repository storage only.
+
+To add a second disk or NFS share in Docker:
+
+1. **Add the volume mount to `docker-compose.yml`:**
+
+   ```yaml
+   services:
+     bbs:
+       volumes:
+         - bbs-data:/var/bbs                    # existing default volume
+         - /mnt/disk2:/mnt/disk2                # additional local disk
+   ```
+
+   For NFS, you can use a Docker NFS volume:
+
+   ```yaml
+   services:
+     bbs:
+       volumes:
+         - bbs-data:/var/bbs
+         - nfs-storage:/mnt/nfs-backup
+
+   volumes:
+     bbs-data:
+     nfs-storage:
+       driver: local
+       driver_opts:
+         type: nfs
+         o: addr=192.168.1.100,rw,nfsvers=3,nolock
+         device: ":/volume1/bbs-storage"
+   ```
+
+   Replace `192.168.1.100` and `/volume1/bbs-storage` with your NFS server IP and export path.
+
+2. **Restart the container:**
+
+   ```bash
+   docker compose up -d
+   ```
+
+3. **Add the storage location in BBS:**
+   - Go to **Storage** in the sidebar
+   - Click **Add Location**
+   - Enter a label and the path (e.g., `/mnt/disk2` or `/mnt/nfs-backup` — must match the path inside the container)
+   - Click **Create**
+
+4. **Create repositories on the new location:**
+   - Go to any client, click **Add Repository**
+   - Select the new storage location from the dropdown
+
+> **Important for NFS**: The NFS server must allow full read/write access from the Docker container. If using a Synology NAS, set the NFS Squash to **"Map all users to admin"**. See [[Storage Setup]] for detailed NFS configuration instructions and troubleshooting.
 
 ### Remote SSH Storage
 
@@ -134,14 +197,16 @@ This is especially useful with Docker deployments where local storage may be lim
 
 The application code and all dependencies are baked into the Docker image at build time — no downloads occur at runtime. The container's entrypoint script handles runtime setup on each start:
 
-1. **Starts SSH server** — for agent borg connections
+1. **Restores SSH host keys** — from the persistent volume (creates them on first run)
 2. **Starts MariaDB** — initializes the data directory on first run
-3. **Creates `.env` configuration** — auto-generated on first run
-4. **Imports database schema** — on fresh installs only
-5. **Runs migrations** — applies any pending database migrations
-6. **Recreates SSH users** — restores client SSH users from the persistent volume
-7. **Starts cron scheduler** — runs the backup job queue every minute
-8. **Starts Apache** — serves the web UI
+3. **Starts ClickHouse** — catalog engine for file-level search (optional, skipped if not available)
+4. **Creates `.env` configuration** — auto-generated on first run, persisted on the data volume
+5. **Imports database schema** — on fresh installs only
+6. **Runs migrations** — applies any pending database migrations
+7. **Recreates SSH users** — restores client SSH users from the database and persistent volume
+8. **Starts SSH server** — for agent borg connections
+9. **Starts cron scheduler** — runs the backup job queue every minute
+10. **Starts Apache** — serves the web UI
 
 ### SSH Host Key Persistence
 
@@ -165,7 +230,7 @@ You can check for available updates from the web UI at **Settings > Updates**.
 To pin to a specific release instead of always getting the latest:
 
 ```yaml
-image: marcpope/borgbackupserver:v1.2.2
+image: marcpope/borgbackupserver:v2.15.0
 ```
 
 ## Reverse Proxy Setup
@@ -181,6 +246,8 @@ server {
 
     ssl_certificate /etc/letsencrypt/live/backups.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/backups.example.com/privkey.pem;
+
+    client_max_body_size 100M;
 
     location / {
         proxy_pass http://localhost:8080;
@@ -256,7 +323,7 @@ docker compose logs bbs
 
 **Verify the SSH port is accessible:**
 ```bash
-ssh -p 2222 bbs-1@localhost
+ssh -p 2222 bbs-testclient@your-server-ip
 ```
 
 **Common causes:**
@@ -274,6 +341,10 @@ cd /var/www/bbs
 for f in migrations/*.sql; do mysql -u bbs -pbbs bbs < "$f" 2>/dev/null; done
 ```
 
+### NFS Permission Denied
+
+If repositories on NFS storage fail with "Permission denied", check the NFS server's user mapping settings. See [[Storage Setup#NFS Troubleshooting]] for detailed solutions.
+
 ### Starting Fresh
 
 To completely reset BBS and start over:
@@ -287,4 +358,4 @@ docker compose up -d      # fresh start
 
 ---
 
-**Next:** [[Getting Started]] | [[Agent Setup]] | [[Remote Storage]] | [[Settings]]
+**Next:** [[Getting Started]] | [[Linux Agent Setup]] | [[Remote Storage]] | [[Storage Setup]]
