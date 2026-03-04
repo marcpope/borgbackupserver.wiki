@@ -127,16 +127,14 @@ After the restore, `bbs-update` runs automatically to fix permissions and apply 
 
 ---
 
-## Restoring from S3 (Docker)
+## Restoring from S3
 
-If you have S3 credentials configured with "Sync server backups" enabled, you can restore directly from S3 through the web UI — no need to manually download backup files.
-
-This is especially useful for Docker deployments where you're starting with a fresh container and want to restore from a previous server's backup.
+If you have S3 credentials configured with "Sync server backups" enabled, you can restore directly from S3 through the web UI — no need to manually download or transfer backup files. This works on both bare metal and Docker installations.
 
 ### Steps
 
-1. Start a fresh BBS Docker container
-2. Log in with the auto-generated admin credentials (shown in `docker compose logs bbs`)
+1. Install BBS on the new server (bare metal via `bbs-install`, or start a fresh Docker container)
+2. Log in with the initial admin credentials
 3. Go to **Storage** → **S3 Sync Settings**
 4. Enter the same S3 credentials used by your previous server
 5. Click **Save S3 Settings**
@@ -151,11 +149,14 @@ After logging in, all your clients, repositories, backup plans, and settings fro
 
 > **Note:** The restore replaces the entire database, so a new admin password is generated and displayed. The old password from the backup will not work.
 
-### Docker-Specific Behavior
+### What Happens During S3 Restore
 
-- **No git checkout** — Docker images have the code baked in, so the version-matching git checkout step is skipped. If the backup is from an older version, migrations run automatically to bring the schema up to date.
-- **DB credentials preserved** — If the backup's `.env` has different database credentials than the running container (common when restoring from a bare-metal backup to Docker), the restore automatically keeps the container's working credentials.
-- **Job queue cleared** — Stale queued jobs from the backup are cleared, since they reference repos and agents that may not exist on the new server.
+- The selected backup is downloaded from S3 to a temporary directory
+- `bbs-restore --yes` runs non-interactively: restores `.env`, imports the database, restores SSH keys, recreates Unix users
+- Stale queued jobs from the backup are cleared (they reference repos/agents that may not exist on the new server)
+- On bare metal, the code is checked out to match the backup version, then `bbs-update` upgrades to latest
+- On Docker, the version checkout is skipped (code is baked into the image) and migrations bring the schema up to date
+- If the backup's database credentials differ from the running server (e.g. restoring a bare-metal backup onto Docker), the restore automatically keeps the working credentials
 
 ---
 
