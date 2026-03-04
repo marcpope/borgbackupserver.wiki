@@ -271,9 +271,9 @@ Set `APP_URL=https://backups.example.com` in your `docker-compose.yml` so agents
 
 ## Backup & Restore of BBS Itself
 
-### Backing Up
+### Volume-Level Backup
 
-The Docker volume contains everything — database, repositories, SSH keys, and configuration. To back up:
+The Docker volume contains everything — database, repositories, SSH keys, and configuration. To back up the entire volume:
 
 ```bash
 docker compose stop
@@ -281,13 +281,26 @@ docker run --rm -v bbs-data:/data -v $(pwd):/backup alpine tar czf /backup/bbs-b
 docker compose start
 ```
 
-### Restoring
+To restore a volume backup:
 
 ```bash
 docker compose stop
 docker run --rm -v bbs-data:/data -v $(pwd):/backup alpine sh -c "rm -rf /data/* && tar xzf /backup/bbs-backup.tar.gz -C /data"
 docker compose start
 ```
+
+### Restoring from S3
+
+If you have S3 credentials configured with "Sync server backups" enabled, you can restore a fresh Docker container directly from S3 through the web UI:
+
+1. Start a fresh container
+2. Log in and go to **Storage > S3 Sync Settings**
+3. Enter the same S3 credentials used by your previous server
+4. Scroll down to **Restore from S3 Backup** and click **List Available Backups**
+5. Click **Restore** on the backup you want
+6. New admin credentials are displayed — use them to log in
+
+This restores the database, configuration, SSH keys, and recreates all Unix users. Repository data can then be restored per-repo using the S3 Restore feature on each client. See [[Server Backup and Restore]] for full details.
 
 ## Building from Source
 
