@@ -12,10 +12,25 @@ Run BBS in a Docker container — no OS dependencies to install. This is the fas
 
 ## Quick Start
 
-Download the compose file and start the container:
+Download the compose file and environment template:
 
 ```bash
 curl -sO https://raw.githubusercontent.com/marcpope/borgbackupserver/main/docker-compose.yml
+curl -sO https://raw.githubusercontent.com/marcpope/borgbackupserver/main/.env.example
+cp .env.example .env
+```
+
+Edit `.env` with your server's IP or hostname:
+
+```ini
+APP_URL=http://192.168.1.50:8080
+WEB_PORT=8080
+SSH_PORT=2222
+```
+
+Start the container:
+
+```bash
 docker compose up -d
 ```
 
@@ -33,33 +48,37 @@ Look for the credentials block:
 ========================================
   ADMIN CREDENTIALS (SAVE THESE!)
 ========================================
-  URL:      http://localhost:8080
+  URL:      http://192.168.1.50:8080
   Username: admin
   Password: <random password>
 ========================================
 ```
 
-Open `http://localhost:8080` and log in.
+Open your server's URL and log in.
+
+### Docker Desktop (Without Compose)
+
+If you pull the image directly from Docker Desktop without using `docker-compose.yml`, a **first-run setup modal** appears on your first admin login. It prompts you to enter your server hostname, web port, and SSH port so agents can connect. Set these to match the port mappings you configured when creating the container.
 
 ## Configuration
 
-All configuration is done through environment variables in `docker-compose.yml`:
+All configuration is done through a `.env` file (or environment variables). The `docker-compose.yml` reads variables from `.env` automatically — ports are defined once and used in both port mappings and container environment.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `APP_URL` | `http://localhost:8080` | Public URL used by browsers and agents to reach BBS |
-| `SSH_PORT` | `2222` | SSH port for borg connections — must match the host-side port mapping |
+| `WEB_PORT` | `8080` | Host port for the web UI (mapped to container port 80) |
+| `SSH_PORT` | `2222` | Host port for SSH/borg connections (mapped to container port 22) |
 | `ADMIN_PASS` | *(auto-generated)* | Admin password — only used on first run. Omit to auto-generate (shown in logs) |
+
+> **Important**: `APP_URL` must use your server's real IP or hostname — not `localhost` — for agents on other machines to connect.
 
 ### Setting a Custom Admin Password
 
-To set a specific admin password instead of an auto-generated one, uncomment the `ADMIN_PASS` line in `docker-compose.yml`:
+To set a specific admin password, add it to your `.env` file:
 
-```yaml
-environment:
-  - APP_URL=http://localhost:8080
-  - SSH_PORT=2222
-  - ADMIN_PASS=your-strong-password-here
+```ini
+ADMIN_PASS=your-strong-password-here
 ```
 
 This is only applied on **first run** when the database is initialized. Changing it later has no effect — use the web UI to change passwords after initial setup.
@@ -68,35 +87,31 @@ This is only applied on **first run** when the database is initialized. Changing
 
 For a production server with a real hostname and HTTPS (via a reverse proxy):
 
-```yaml
-environment:
-  - APP_URL=https://backups.example.com
-  - SSH_PORT=2222
+```ini
+APP_URL=https://backups.example.com
+WEB_PORT=443
+SSH_PORT=2222
 ```
 
 You would place an HTTPS reverse proxy (nginx, Caddy, Traefik) in front of the container to handle SSL termination. The container itself serves HTTP on port 80.
 
 ## Ports
 
-BBS needs two ports: **HTTP** for the web UI and API, and **SSH** for borg backup data transfer.
+BBS needs two ports: **HTTP** for the web UI and API, and **SSH** for borg backup data transfer. Both are controlled by variables in your `.env` file:
 
-```yaml
-ports:
-  - "8080:80"    # Web UI (HTTP)
-  - "2222:22"    # SSH for borg agent connections
+```ini
+WEB_PORT=8080    # Web UI (HTTP) — mapped to container port 80
+SSH_PORT=2222    # SSH for borg agent connections — mapped to container port 22
 ```
 
-The `SSH_PORT` environment variable tells agents which port to connect to for backups — it **must match** the host-side port in your SSH port mapping (the left side of `2222:22`).
+The `docker-compose.yml` uses these variables in both port mappings and the container environment, so they stay in sync automatically. To change ports, just edit `.env` — no need to touch `docker-compose.yml`.
 
-To change the ports:
+For example, to use standard ports:
 
-```yaml
-ports:
-  - "443:80"      # Web UI on port 443
-  - "22:22"       # SSH on standard port
-environment:
-  - APP_URL=https://backups.example.com
-  - SSH_PORT=22
+```ini
+APP_URL=https://backups.example.com
+WEB_PORT=443
+SSH_PORT=22
 ```
 
 ## Data & Storage
@@ -318,6 +333,46 @@ Or uncomment the `build` line in `docker-compose.yml` and comment out the `image
 # image: marcpope/borgbackupserver:latest
 build: .
 ```
+
+## Podman
+
+BBS also runs in rootless Podman. The first-run setup modal detects both Docker and Podman containers.
+
+### Quadlet Example (systemd)
+
+Create `~/.config/containers/systemd/borgbackupserver.container`:
+
+```ini
+[Unit]
+Description=Borg Backup Server Container
+After=network-online.target
+
+[Container]
+Image=docker.io/marcpope/borgbackupserver:latest
+ContainerName=borgbackupserver
+PublishPort=2222:22
+PublishPort=8080:80
+AutoUpdate=registry
+Volume=/path/to/storage:/var/bbs:Z
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target default.target
+```
+
+The `:Z` flag on the volume is required for SELinux (RHEL, Alma, Rocky, Fedora).
+
+Enable auto-start without login:
+
+```bash
+loginctl enable-linger
+systemctl --user daemon-reload
+systemctl --user start borgbackupserver
+```
+
+> Thanks to [@sainf](https://github.com/marcpope/borgbackupserver/discussions/40) for testing and sharing the Podman setup.
 
 ## Troubleshooting
 

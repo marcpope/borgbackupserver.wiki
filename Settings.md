@@ -51,6 +51,18 @@ Core system configuration options.
 
 ---
 
+### SSH Port
+
+**Setting**: The SSH port agents use to connect for borg backup data transfer
+
+**Default**: `22`
+
+**Usage**: Agents receive this port from the server and use it for all SSH/borg connections. Docker setups typically map to a different port (e.g., 2222).
+
+**Important**: Must match the host-side port mapping if running in Docker or Podman. For Docker Compose users, this is set automatically from the `.env` file. Docker Desktop users who skip the env var will be prompted by the first-run setup modal.
+
+---
+
 ### Storage Path
 
 **Setting**: Base directory for Borg repositories on the BBS server

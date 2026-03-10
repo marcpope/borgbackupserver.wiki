@@ -99,6 +99,31 @@ Specify files and directories to exclude from the backup using borg patterns. Co
 
 For more information, see the [BorgBackup patterns documentation](https://borgbackup.readthedocs.io/en/stable/usage/help.html#borg-help-patterns).
 
+### Compression
+
+BBS supports all borg compression specs. The compression field accepts a free-text value with autocomplete suggestions for common options:
+
+| Spec | Description |
+|------|-------------|
+| `lz4` | Very fast, low compression (default) |
+| `zstd` | Balanced speed and compression (default level 3) |
+| `zstd,N` | Zstandard with level 1-22 (e.g., `zstd,10` for higher compression) |
+| `zlib` | Medium speed, medium compression (default level 6) |
+| `zlib,N` | Zlib with level 0-9 |
+| `lzma` | Slow, high compression (default level 6) |
+| `lzma,N` | LZMA with level 0-9 (e.g., `lzma,6` for ~4x space reduction over lz4) |
+| `auto,C,L` | Auto-detect: only compress compressible data (e.g., `auto,lzma,6`) |
+| `obfuscate,S,C` | Add size obfuscation with encryption (e.g., `obfuscate,110,none`) |
+| `none` | No compression |
+
+Click the **Help** link next to the compression field for the full [borg compression documentation](https://borgbackup.readthedocs.io/en/stable/usage/help.html#borg-help-compression).
+
+**Tips:**
+- `lz4` is a good default — fast with minimal CPU impact
+- `zstd` or `zstd,3` offers a good balance for most workloads
+- `lzma,6` gives the best compression ratio but is significantly slower
+- `auto,*` modes skip compression for already-compressed data (images, videos, archives), saving CPU time
+
 ### Schedule Frequency
 
 Choose when backups should run automatically:
