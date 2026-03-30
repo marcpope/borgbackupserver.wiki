@@ -87,7 +87,7 @@ When a backup job runs with a MySQL plugin attached:
 > **Screenshot:** MySQL restore dialog with database selection and target credentials
 
 The restore process:
-- Extracts only the requested SQL dump files from the Borg archive
+- Extracts the requested SQL dump files from the Borg archive
 - **Safety backup (Replace mode):** Before overwriting, the current database is dumped to `dump_dir/dbname_pre_restore.sql.gz` so you can recover if the restore goes wrong
 - Connects to the target MySQL server
 - Creates databases (or drops/recreates if they exist)
@@ -168,7 +168,7 @@ When a backup job runs with a PostgreSQL plugin attached:
 > **Screenshot:** PostgreSQL restore dialog
 
 The restore process:
-- Extracts only the requested dump files from the archive
+- Extracts the requested dump files from the archive
 - **Safety backup (Replace mode):** Before overwriting, the current database is dumped to `dump_dir/dbname_pre_restore.sql.gz` so you can recover if the restore goes wrong
 - Connects to the target PostgreSQL server
 - Creates databases if needed
@@ -253,7 +253,7 @@ When a backup job runs with a MongoDB plugin attached:
 7. Click **Restore**
 
 The restore process:
-- Extracts only the requested database directories from the Borg archive
+- Extracts the requested database directories from the Borg archive
 - **Safety backup (Replace mode):** Before dropping and restoring, the current database is dumped to `dump_dir/_pre_restore/dbname/` so you can recover if the restore goes wrong
 - Restores using `mongorestore`:
   ```bash
