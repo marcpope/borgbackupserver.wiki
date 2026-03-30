@@ -1,11 +1,11 @@
 # Database Backups
 
-BBS provides dedicated plugins for backing up MySQL and PostgreSQL databases. These plugins automatically dump databases before each backup operation, ensuring consistent, point-in-time database backups.
+BBS provides dedicated plugins for backing up MySQL, PostgreSQL, and MongoDB databases. These plugins automatically dump databases before each backup operation, ensuring consistent, point-in-time database backups.
 
 ## Overview
 
 Database backup plugins work by:
-1. Running a database dump (mysqldump or pg_dump) before Borg creates the backup archive
+1. Running a database dump (mysqldump, pg_dump, or mongodump) before Borg creates the backup archive
 2. Saving the dump files to a specified directory on the client machine
 3. Including those dump files in the regular Borg backup
 4. Allowing one-click restoration through the BBS web interface
@@ -176,6 +176,120 @@ The restore process:
     -d DATABASE /path/to/dump.dump
   ```
 
+## MongoDB Backups (mongo_dump)
+
+### Enabling MongoDB Backups
+
+1. Navigate to the client detail page
+2. Click the **Plugins** tab
+3. Toggle **MongoDB Backup** to enabled
+
+### Creating a MongoDB Plugin Configuration
+
+1. On the Plugins tab, click **Add Configuration** under MongoDB Backup
+2. Fill in the configuration details:
+   - **Configuration Name**: A descriptive name (e.g., "Production MongoDB")
+   - **MongoDB Host**: Hostname or IP (default: 127.0.0.1)
+   - **Port**: MongoDB port (default: 27017)
+   - **Username**: MongoDB user (leave empty if auth is not enabled)
+   - **Password**: MongoDB password (leave empty if auth is not enabled)
+   - **Authentication Database**: The auth database, usually `admin`
+   - **Databases**: `*` for all databases, or comma-separated list
+   - **Dump Directory**: Local path for dumps (default: `/home/bbs/mongodump`)
+   - **Compress**: Enable gzip compression (recommended)
+   - **Exclude Databases**: Databases to skip when using `*` (default: admin, config, local)
+3. Click **Save Configuration**
+
+### Configuration Fields Explained
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| MongoDB Host | Server hostname or IP | `127.0.0.1`, `mongo.example.com` |
+| Port | MongoDB server port | `27017` |
+| Username | MongoDB user (optional) | `bbs_backup` |
+| Password | MongoDB password (encrypted in BBS) | `••••••••` |
+| Authentication Database | Auth DB for credentials | `admin` |
+| Databases | Comma-separated list or `*` for all | `myapp,analytics` or `*` |
+| Dump Directory | Local directory for dump files | `/home/bbs/mongodump` |
+| Compress | Use gzip compression | Enabled (recommended) |
+| Exclude Databases | DBs to skip with `*` | `admin,config,local` |
+| Extra mongodump Options | Additional CLI flags | `--oplog` (for replica sets) |
+
+### Attaching MongoDB Config to a Backup Plan
+
+Follow the same process as MySQL/PostgreSQL:
+
+1. Create or edit a backup plan
+2. Select your MongoDB configuration in the **Plugins** section
+3. The dump directory is automatically included in backup directories
+4. Save the plan
+
+### How MongoDB Backups Work
+
+When a backup job runs with a MongoDB plugin attached:
+
+1. Before running `borg create`, the agent lists databases via `mongosh`
+2. For each database, the agent runs `mongodump`:
+   ```bash
+   mongodump --host=HOST --port=PORT --username=USER --password=PASS \
+     --authenticationDatabase=admin --db=DATABASE --out=/dump/dir --gzip
+   ```
+3. One directory per database is created (e.g., `/dump/dir/myapp/`)
+4. Borg backs up the dump directory
+5. After backup completes, dump files are cleaned up (if enabled)
+
+### Restoring MongoDB Databases
+
+1. Navigate to client detail > **Restore** tab
+2. Select a backup archive that contains MongoDB dumps (database icon indicator)
+3. Click **Restore Database**
+4. Select the MongoDB connection config from the dropdown
+5. Choose which databases to restore
+6. Select restore mode:
+   - **Replace**: Drops and restores the database (a safety backup is created automatically)
+   - **Rename**: Restores to a new database name
+7. Click **Restore**
+
+The restore process:
+- Extracts only the requested database directories from the Borg archive
+- Creates a safety backup of the current database before replacing
+- Restores using `mongorestore`:
+  ```bash
+  mongorestore --host=HOST --port=PORT --username=USER --password=PASS \
+    --authenticationDatabase=admin --db=DATABASE --drop --gzip /dump/dir/DATABASE
+  ```
+
+### MongoDB User Setup
+
+**For backups** (run in `mongosh`):
+```javascript
+use admin
+db.createUser({
+  user: "bbs_backup",
+  pwd: "strong_password",
+  roles: [
+    { role: "backup", db: "admin" },
+    { role: "readAnyDatabase", db: "admin" }
+  ]
+})
+```
+
+**For restores** (additional roles):
+```javascript
+db.grantRolesToUser("bbs_backup", [
+  { role: "restore", db: "admin" },
+  { role: "readWriteAnyDatabase", db: "admin" }
+])
+```
+
+Authentication is optional. If your MongoDB instance does not require auth, leave the username and password fields empty.
+
+### Prerequisites
+
+The following must be installed on the client machine:
+- `mongodump` and `mongorestore` (part of [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/))
+- `mongosh` or `mongo` shell (for database discovery and connectivity testing)
+
 ## Testing Plugin Configurations
 
 Before running your first backup, test your database plugin configuration:
@@ -221,6 +335,15 @@ Common test failure reasons:
 - The custom format (`-Fc`) provides compression and selective restore capabilities
 - Ensure `pg_dump` and `pg_restore` are installed on the client machine
 
+### For MongoDB Backups
+
+- Use a dedicated backup user with minimal roles (`backup` + `readAnyDatabase`)
+- Use `127.0.0.1` instead of `localhost` to avoid IPv6 connection issues
+- Enable gzip compression to reduce dump size
+- For replica sets, consider adding `--oplog` in Extra Options for point-in-time consistency
+- The default exclusions (admin, config, local) are correct for most setups
+- Ensure MongoDB Database Tools are installed (`mongodump`, `mongorestore`, `mongosh`)
+
 ### General Best Practices
 
 - **Named Configurations**: Create reusable named configs for each database server. Share configs across multiple backup plans.
@@ -251,6 +374,17 @@ Common test failure reasons:
 | database does not exist | Verify database names, check spelling |
 | permission denied | Grant SELECT on all tables in schema to backup user |
 | pg_dump: command not found | Install postgresql-client package on the agent machine |
+
+### MongoDB Issues
+
+| Problem | Solution |
+|---------|----------|
+| mongodump: command not found | Install MongoDB Database Tools on the client machine |
+| mongosh: command not found | Install `mongosh` (or legacy `mongo` shell) for database discovery |
+| Authentication failed | Verify username/password and authenticationDatabase (usually `admin`) |
+| Connection refused | Check host/port, ensure MongoDB is running, verify firewall rules |
+| No databases found | Check that the user has `listDatabases` privilege |
+| IPv6 connection issues | Use `127.0.0.1` instead of `localhost` |
 
 ### Restore Issues
 
