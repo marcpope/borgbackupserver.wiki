@@ -90,6 +90,18 @@ GET /api/v1/clients/{id}
 
 Returns client info including `repositories` and `plans` arrays.
 
+#### Update Client
+```
+PUT /api/v1/clients/{id}
+```
+
+**Request:**
+```json
+{
+  "name": "new-client-name"
+}
+```
+
 #### Delete Client
 ```
 DELETE /api/v1/clients/{id}
@@ -155,6 +167,27 @@ POST /api/v1/clients/{id}/repositories
 
 Use `GET /api/v1/storage` to find available `remote_ssh_config_id` values.
 
+#### Rename Repository
+```
+PUT /api/v1/clients/{id}/repositories/{repo_id}
+```
+
+**Request:**
+```json
+{
+  "name": "new-repo-name"
+}
+```
+
+Only local repos can be renamed. Blocked while jobs are active.
+
+#### Delete Repository
+```
+DELETE /api/v1/clients/{id}/repositories/{repo_id}
+```
+
+Blocked if backup plans reference the repo or if jobs are active.
+
 ---
 
 ### Backup Plans
@@ -219,6 +252,120 @@ or map format (plugin_id: config_id):
 ```json
 "plugins": {"1": 5, "2": 8}
 ```
+
+#### Update Plan
+```
+PUT /api/v1/clients/{id}/plans/{plan_id}
+```
+
+All fields are optional — only provided fields are updated:
+
+```json
+{
+  "name": "updated-name",
+  "directories": "/home\n/etc",
+  "excludes": "*.tmp",
+  "advanced_options": "--compression zstd --noatime",
+  "repository_id": 15,
+  "frequency": "daily",
+  "times": "03:00,15:00",
+  "day_of_week": null,
+  "day_of_month": null,
+  "timezone": "America/New_York",
+  "prune_days": 14,
+  "prune_weeks": 8,
+  "plugins": [{"plugin_config_id": 5}]
+}
+```
+
+#### Delete Plan
+```
+DELETE /api/v1/clients/{id}/plans/{plan_id}
+```
+
+#### Pause Plan
+```
+POST /api/v1/clients/{id}/plans/{plan_id}/pause
+```
+
+Disables the schedule. The plan can still be triggered manually.
+
+#### Resume Plan
+```
+POST /api/v1/clients/{id}/plans/{plan_id}/resume
+```
+
+Re-enables the schedule.
+
+#### Trigger Backup (Run Now)
+```
+POST /api/v1/clients/{id}/plans/{plan_id}/trigger
+```
+
+Queues an immediate backup. Blocked if a backup is already queued/running for this plan.
+
+**Response:**
+```json
+{
+  "status": "ok",
+  "job_id": 456,
+  "message": "Backup queued for plan \"daily-full\""
+}
+```
+
+---
+
+### Jobs & Queue
+
+#### List Jobs (Backup History)
+```
+GET /api/v1/clients/{id}/jobs
+```
+
+**Query parameters:**
+- `limit` — max results (default 50, max 200)
+- `offset` — pagination offset
+- `status` — filter by status: `queued`, `sent`, `running`, `completed`, `failed`, `cancelled`
+
+**Response:**
+```json
+{
+  "jobs": [
+    {
+      "id": 123,
+      "task_type": "backup",
+      "status": "completed",
+      "plan_name": "daily-full",
+      "repository_name": "main-repo",
+      "files_total": 15000,
+      "files_processed": 15000,
+      "bytes_total": 5368709120,
+      "bytes_processed": 5368709120,
+      "duration_seconds": 342,
+      "queued_at": "2026-03-30 02:00:00",
+      "started_at": "2026-03-30 02:00:05",
+      "completed_at": "2026-03-30 02:05:47"
+    }
+  ],
+  "total": 150,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+#### Get Job Detail
+```
+GET /api/v1/clients/{id}/jobs/{job_id}
+```
+
+Returns full job record including `error_log` and `status_message`.
+
+#### Global Queue
+```
+GET /api/v1/queue
+```
+
+Returns all currently queued, sent, and running jobs across all clients.
 
 ---
 
