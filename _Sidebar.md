@@ -34,6 +34,7 @@
 * [[Server Backup and Restore]]
 
 **Reference**
+* [[API]]
 * [[Security]]
 * [[CLI Reference]]
 * [[Troubleshooting]]
