@@ -29,6 +29,7 @@
 **Administration**
 * [[Settings]]
 * [[User Management]]
+* [[Single Sign-On]]
 * [[Two-Factor Authentication]]
 * [[Updating BBS]]
 * [[Server Backup and Restore]]
