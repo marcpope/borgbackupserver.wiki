@@ -2,6 +2,10 @@
 
 Run BBS in a Docker container — no OS dependencies to install. This is the fastest way to get BBS running and is ideal for testing, home labs, and production environments where you prefer containerized deployments.
 
+> ### ⚠️ Use a dedicated container
+>
+> BBS runs its own MariaDB, ClickHouse, Apache, SSH daemon, and cron scheduler inside a single container. It is **not** designed to share a container with another application, share its data volume with another service, or mount its data directory inside another container. If you want to back up another server or container, install the BBS **agent** there — not the full server.
+
 ## Prerequisites
 
 - **Docker Engine 20.10+** and **Docker Compose v2**
@@ -136,6 +140,8 @@ Each registered client gets its own SSH user and home directory under `/var/bbs/
 
 ### Bind Mount (Specific Disk)
 
+> **Named volumes are strongly recommended.** Bind mounts require careful per-subdirectory ownership because BBS runs **multiple services as different UIDs** inside the container (MariaDB, ClickHouse, Apache, root). Named volumes avoid this entirely.
+
 To store data on a specific disk or partition instead of a Docker volume:
 
 ```yaml
@@ -145,7 +151,32 @@ volumes:
 
 Remove the `volumes:` section at the bottom of the compose file (the `bbs-data:` volume definition) when using a bind mount.
 
-This is useful when you want repositories on a large dedicated disk. Ensure the directory exists before starting the container.
+Ensure the parent directory exists before starting the container. The entrypoint creates the required subdirectories with the correct ownership on first run.
+
+#### Bind Mount Troubleshooting
+
+If the container exits immediately after "Starting MariaDB..." or you see `Permission denied` errors touching `/var/bbs/*`, the host directory is blocking the entrypoint's `chown` calls. This commonly happens with:
+
+- **Rootless Docker / Podman** — the container "root" is mapped to a subuid on the host. Use a host path owned by the host user running Docker, or add `:U` (Podman) to the volume to auto-remap ownership.
+- **SELinux-enforcing hosts** — add `:Z` or `:z` to the volume mount: `- /path/to/storage:/var/bbs:Z`
+- **Bind-mounted network filesystems (NFS, SMB)** — may silently reject chown. Use a local disk for the `/var/bbs` mount and add network shares only as additional storage locations (see below).
+
+#### Required subdirectory ownership
+
+BBS creates these subdirectories inside `/var/bbs` on first start, each owned by the specific service that uses it:
+
+| Path | Owner (inside container) | UID |
+|------|--------------------------|-----|
+| `/var/bbs/mysql/` | `mysql` | 100 |
+| `/var/bbs/clickhouse/` | `clickhouse` | 999 |
+| `/var/bbs/config/` | `root` | 0 |
+| `/var/bbs/home/` | `www-data` | 33 |
+| `/var/bbs/cache/` | `www-data` | 33 |
+| `/var/bbs/backups/` | `www-data` | 33 |
+| `/var/bbs/tmp/` | `www-data` | 33 (mode 1777) |
+| `/var/bbs/.ssh-host-keys/` | `root` | 0 |
+
+**You normally do not need to set these manually** — the entrypoint chowns them on first run. Only intervene if chowns are being blocked by your host setup.
 
 ### Additional Storage (NFS / Multiple Disks)
 

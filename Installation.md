@@ -7,6 +7,15 @@ BBS can be installed two ways:
 
 Both methods support local and [[Remote Storage|Remote Storage]] (SSH) repository storage.
 
+> ### ⚠️ Install on a dedicated server or fresh container
+>
+> BBS is designed to be **the only application** on the server or container it runs on. It manages its own MySQL/MariaDB, ClickHouse, Apache, SSH daemon, system users (`bbs-*`), and cron jobs. Installing it alongside an existing workload (another app, a shared MySQL, an existing Apache, etc.) will break both.
+>
+> - **Standard install**: use a fresh Ubuntu 22.04+ VM or cloud instance
+> - **Docker install**: use a dedicated container with its own data volume — don't share the volume or mount system directories from another app
+>
+> If you want to back up an existing server **to** BBS, install the **agent** on that server — not the server itself. The agent is a tiny Python daemon that pushes backups to your BBS instance.
+
 ---
 
 # Standard Installation
