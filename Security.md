@@ -4,19 +4,29 @@ Borg Backup Server (BBS) is designed with a security-first architecture. This do
 
 ## Immutable Backups (Append-Only)
 
-BBS enforces **append-only mode** on all client connections. Agents connect to the server via SSH with forced commands:
+### BBS-hosted storage: enforced automatically
+
+For repositories stored on the BBS server itself, every agent SSH key is registered in `authorized_keys` with a forced command that execs:
 
 ```
 borg serve --append-only --restrict-to-path /var/bbs/home/{agent_id}
 ```
 
-This means:
+Combined with the SSH `restrict` directive (no port forwarding, no PTY, no agent forwarding), this means:
 
 - **Agents can only create new backup archives** — they cannot delete, modify, or overwrite existing ones
 - **Agents are restricted to their own directory** — they cannot access other clients' data
 - **No shell access** — agents cannot execute arbitrary commands on the server
 
-Even if a client machine is fully compromised, the attacker cannot delete or tamper with existing backups. Only the BBS server itself (via the web interface or scheduler) can prune old archives according to retention policies.
+Even if a client machine is fully compromised, the attacker cannot delete or tamper with existing backups. Only the BBS server itself (via the web interface or scheduler) can prune old archives according to retention policies — it uses a separately-privileged key path that doesn't carry the append-only restriction.
+
+### Remote SSH hosts: you configure it on the provider
+
+When a repository lives on a third-party SSH host (rsync.net, BorgBase, Hetzner Storage Box, etc.), BBS orchestrates the transfer but **does not own the remote's `authorized_keys` file**. The forced-command restriction has to be set up on the provider side — BBS cannot inject it remotely.
+
+Every major borg-friendly provider supports this: BorgBase has an "Append-only" checkbox in the UI, rsync.net and Hetzner expose `authorized_keys` directly, and any custom SSH server can use the standard `command="borg serve --append-only …"` pattern.
+
+See [[Remote-Storage#append-only-mode-on-remote-hosts]] for step-by-step instructions per provider. **If you skip that step, a compromised agent can delete archives on the offsite repo** — the offsite repo is only as tamper-resistant as whatever restriction the provider's key enforces.
 
 ## Zero Trust: Server Has No Access to Clients
 
@@ -94,6 +104,7 @@ The BBS codebase is regularly scanned for security vulnerabilities using static 
 | Layer | Protection |
 |-------|-----------|
 | **Client → Server** | Append-only SSH, restricted to `borg serve`, no shell access |
+| **Client → Remote host** | Append-only when the provider's key is configured for it ([[Remote-Storage#append-only-mode-on-remote-hosts|setup per provider]]) |
 | **Server → Client** | None — server never connects to clients (zero trust) |
 | **Agent API** | HTTPS + API key auth + rate limiting + job ownership checks |
 | **Web Interface** | CSRF tokens, bcrypt passwords, session security, rate limiting |

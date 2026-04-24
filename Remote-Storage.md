@@ -191,8 +191,105 @@ SSH private keys are encrypted using AES-256-GCM before being stored in the data
 
 - Use a **dedicated SSH key pair** for BBS — do not reuse keys from other systems
 - Grant the key **minimal permissions** on the remote host (borg-only access if supported)
-- Enable **append-only mode** on the remote host if your provider supports it (rsync.net does)
+- **Enable append-only mode** on the remote host — see [Append-Only Mode on Remote Hosts](#append-only-mode-on-remote-hosts) below
 - Rotate SSH keys periodically by editing the host configuration in Settings
+
+## Append-Only Mode on Remote Hosts
+
+Append-only is the single most important defense against ransomware hitting your backups. It lets a client write *new* archives but forbids deleting or modifying existing ones. Even a fully compromised agent — stolen SSH key, ransomware, hostile insider — can add backups but cannot erase the ones already on disk.
+
+### How BBS handles it for local storage
+
+For repositories stored directly on the BBS server, append-only is enforced **automatically**. Every agent SSH key installed on BBS is registered with a forced command (`bbs-ssh-gate`) that execs `borg serve --append-only --restrict-to-path <tenant>`. The agent cannot bypass it — even if it tries to issue a `borg delete`, the server-side `borg serve` refuses.
+
+Prune and compact still work because they run from the BBS server itself, which holds a separately-privileged key path.
+
+### How to enable it on remote hosts
+
+When the repository lives on a third-party SSH host (rsync.net, BorgBase, Hetzner, etc.), **BBS does not control the remote's `authorized_keys` file**, so the forced command has to be configured on the remote side. Every major borg-friendly provider supports this; the setup is a one-time edit.
+
+The pattern (from the upstream borg docs) is:
+
+```
+command="borg serve --append-only --restrict-to-path /path/to/repo",restrict ssh-ed25519 AAAA… backup-client
+```
+
+- `command="…"` — forces every SSH session from this key to run `borg serve --append-only`, ignoring whatever the client asked for.
+- `--restrict-to-path` — limits access to a specific repository path. If you omit this the key can reach any repo on the account.
+- `restrict` — disables port forwarding, X11, PTY, and other SSH features the key doesn't need.
+
+You can even mix modes by using different keys: one append-only key for BBS, and a separate full-access key you keep offline for occasional manual pruning.
+
+#### rsync.net
+
+1. SSH in with a full-access key: `ssh <account>@<your-server>.rsync.net`
+2. Open `.ssh/authorized_keys` and find the line for the key you gave to BBS
+3. Prepend the forced command:
+   ```
+   command="borg1 serve --append-only --restrict-to-path /data/home/<account>",restrict ssh-ed25519 AAAA… bbs-agent
+   ```
+   Note: rsync.net uses `borg1` (not `borg`) as the binary name — same as BBS's **Remote Borg Path** setting.
+4. Save. Next BBS backup will still work; any delete/prune attempt from the agent will be rejected by borg serve.
+5. Run prune/compact from BBS's own maintenance buttons — those use the server-side key path which BBS also forces through `borg serve`, but without `--append-only`, so cleanup still works.
+
+#### BorgBase
+
+BorgBase has first-class UI support — no `authorized_keys` editing required:
+
+1. Log in to the BorgBase dashboard
+2. Go to **Account → SSH Keys**
+3. Find the key you added for BBS and check **Append-only**
+4. Save
+
+Done. BorgBase rewrites the forced command on its side.
+
+#### Hetzner Storage Box
+
+Hetzner exposes a standard `authorized_keys` file via SFTP. Their [borg access docs](https://docs.hetzner.com/storage/storage-box/access/access-ssh-rsync-borg/) cover the SSH setup; the append-only addition is the `command=` prefix.
+
+1. Connect with SFTP: `sftp -P 23 u<XXXXXX>@u<XXXXXX>.your-storagebox.de`
+2. Download `.ssh/authorized_keys` locally: `get .ssh/authorized_keys`
+3. Edit the line for the BBS key:
+   ```
+   command="borg serve --append-only --restrict-to-path /home/backups",restrict ssh-ed25519 AAAA… bbs-agent
+   ```
+   Adjust the path to match the **Base Path** you configured in BBS (default: `./backups`, which resolves to `/home/backups` on the box).
+4. Upload it back: `put authorized_keys .ssh/authorized_keys`
+5. Your next BBS backup will still succeed; destructive commands are rejected.
+
+#### Custom SSH server
+
+On any Linux box running your own SSH + borg, edit the BBS key's line in the user's `~/.ssh/authorized_keys`:
+
+```
+command="borg serve --append-only --restrict-to-path /srv/backups/bbs",restrict ssh-ed25519 AAAA… bbs-agent
+```
+
+This is the same pattern BBS itself uses internally — it's the canonical borg ransomware-resistance configuration.
+
+### What to expect afterward
+
+- **Backups**: keep working normally. The agent doesn't know or care that the server refuses deletes.
+- **Prune / compact (from BBS)**: will fail against the offsite repo if you forced `--append-only` on the *only* key BBS has. You have two choices:
+  - Accept that offsite retention is handled manually (log in with a full-access key when you need to clean up).
+  - Keep two separate keys: one append-only key installed in BBS as the agent/backup path, and a separate full-access key used only for maintenance. BBS currently wires one key per remote host, so if you go the two-key route, the simpler option is to let retention happen on the BBS-local copy and treat the offsite copy as archival.
+- **Restores**: still work fine. Borg extract reads from the repo; nothing about append-only blocks reads.
+
+### Verifying it's working
+
+After enabling append-only, try to delete an archive manually from a client machine:
+
+```
+borg delete ssh://user@host/./repo::test-archive
+```
+
+You should see:
+
+```
+Remote: Cannot delete archives when --append-only is set
+```
+
+If the delete succeeds, the forced command isn't being applied — double-check the `authorized_keys` syntax (no line breaks, correct quoting around the command).
 
 ## Provider Setup Guides
 
