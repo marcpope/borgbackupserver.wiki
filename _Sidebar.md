@@ -13,6 +13,7 @@
 * [[Linux Agent Setup]]
 * [[macOS Agent Setup]]
 * [[Windows Agent Setup]]
+* [[Docker Agent Setup]]
 * [[Repositories]]
 * [[Storage Setup]]
 * [[Backup Plans]]

@@ -16,6 +16,8 @@ The BBS agent:
 > **macOS users:** See the dedicated [[macOS Agent Setup]] guide for Mac-specific instructions including Full Disk Access configuration.
 >
 > **Windows users:** See the [[Windows Agent Setup]] guide for the Windows PowerShell installer and Windows Service setup.
+>
+> **Appliance OSes (TrueNAS Scale, Synology, unRAID, etc.):** See [[Docker Agent Setup]] for running the agent as a container when the native installer isn't an option.
 
 ## Requirements
 
