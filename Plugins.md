@@ -86,38 +86,43 @@ See [[Database-Backups]] for detailed PostgreSQL backup documentation.
 - Notify external monitoring systems
 - Custom cleanup or preparation tasks
 - Trigger webhooks or API calls
+- Stream large database dumps directly into a borg archive without using local disk (requires opt-in credential exposure — see below)
 
 **How It Works**:
-- **Pre-backup script**: Runs before `borg create`
-- **Post-backup script**: Runs after backup completes (success or failure)
-- Scripts run as the agent user on the client machine
-- Environment variables provide context (backup status, archive name, etc.)
+- **Pre-backup script**: Runs before `borg create`. If it exits non-zero and "Abort backup if pre-script fails" is enabled, the backup itself is skipped.
+- **Post-backup script**: Runs after backup completes — *always*, regardless of whether the backup succeeded, failed, or was warned. (This way services stopped by a pre-script always get restarted.)
+- Scripts run as the agent's user on the client machine. The script path must be absolute, the file must exist on the client, and it must be executable.
+- Environment variables provide backup context.
 
 **Configuration Parameters**:
 
-| Parameter | Description | Example |
-|-----------|-------------|---------|
-| Configuration Name | Descriptive name | "Stop Nginx Before Backup" |
-| Pre-backup Script | Shell script to run before backup | `/opt/scripts/pre-backup.sh` |
-| Post-backup Script | Shell script to run after backup | `/opt/scripts/post-backup.sh` |
-| Working Directory | Directory to run scripts from | `/var/www/app` |
-| Timeout | Maximum execution time (seconds) | `300` |
-| Run as User | Unix user to run scripts as (optional) | `www-data` |
+| Parameter | Description | Default | Example |
+|-----------|-------------|---------|---------|
+| Pre-Backup Script Path | Absolute path; arguments are supported (`/path/script.sh before`). Empty = skip. | (none) | `/opt/scripts/pre-backup.sh` |
+| Post-Backup Script Path | Absolute path; arguments supported. Empty = skip. | (none) | `/opt/scripts/post-backup.sh` |
+| Abort backup if pre-script fails | If checked, the backup is cancelled when the pre-script exits non-zero. | enabled | — |
+| Script Timeout (seconds) | Maximum time each script is allowed to run before being killed. | 300 | `600` |
+| Expose repository credentials to script (advanced) | When enabled, the agent exports `BORG_PASSCOMMAND` and `BORG_REPO` so the script can run `borg` directly. Off by default — see security notes below. | disabled | — |
 
 **Environment Variables Available to Scripts**:
 
-```bash
-BBS_BACKUP_STATUS=success    # or "failed"
-BBS_ARCHIVE_NAME=2024-01-15_10-30-00
-BBS_REPO_PATH=/var/bbs/repos/12
-BBS_BACKUP_PLAN=Daily Backup
-BBS_CLIENT_NAME=web-server-01
-```
+| Variable | When | Description |
+|---|---|---|
+| `BBS_ARCHIVE_NAME` | pre + post | Archive name being created, e.g. `plan42-2026-05-08_14-23-01` |
+| `BBS_REPO_PATH` | pre + post | Full repo URL, e.g. `ssh://user@host/./repo` or `/var/bbs/repos/...` |
+| `BBS_BACKUP_PLAN` | pre + post | Plan name from BBS |
+| `BBS_CLIENT_NAME` | pre + post | Client/agent name from BBS |
+| `BBS_DIRECTORIES` | pre + post | Newline-separated list of source paths the backup includes |
+| `BBS_JOB_ID` | pre + post | Numeric BBS job id, useful for cross-referencing the BBS log |
+| `BBS_BACKUP_STATUS` | pre = `pending`, post = `completed` / `failed` / `warning` | The backup outcome (only meaningful in the post-script) |
+| `BORG_PASSCOMMAND` | pre + post (only when **Expose repository credentials** is enabled) | `cat /tmp/bbs-pp-XXXXXX` — borg auto-uses this; the temp file is mode 0600 and removed when the script exits |
+| `BORG_REPO` | pre + post (only when **Expose repository credentials** is enabled) | Same value as `BBS_REPO_PATH`; allows `borg create ::archive` without the explicit repo arg |
 
-**Example Pre-backup Script**:
+**Example Pre-backup Script** — quiesce services for a consistent backup:
 
 ```bash
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 # Stop Nginx to ensure consistent filesystem state
 systemctl stop nginx
 
@@ -126,28 +131,52 @@ redis-cli save
 
 # Export application state
 /opt/app/bin/export-state.sh
-
-exit 0  # Return 0 for success, non-zero for failure
 ```
 
-**Example Post-backup Script**:
+**Example Post-backup Script** — restart services and send a webhook:
 
 ```bash
-#!/bin/bash
-# Restart services
+#!/usr/bin/env bash
+# Always restart services regardless of backup outcome
 systemctl start nginx
 
-# Send notification
-if [ "$BBS_BACKUP_STATUS" = "success" ]; then
-    curl -X POST https://monitoring.example.com/webhook \
-        -d "status=success&archive=$BBS_ARCHIVE_NAME"
-else
-    curl -X POST https://monitoring.example.com/webhook \
-        -d "status=failed&client=$BBS_CLIENT_NAME"
-fi
-
-exit 0
+# Send notification with the actual outcome
+case "$BBS_BACKUP_STATUS" in
+    completed)
+        curl -fsS -X POST https://monitoring.example.com/webhook \
+            -d "status=ok&archive=$BBS_ARCHIVE_NAME&plan=$BBS_BACKUP_PLAN"
+        ;;
+    warning)
+        curl -fsS -X POST https://monitoring.example.com/webhook \
+            -d "status=warning&archive=$BBS_ARCHIVE_NAME&plan=$BBS_BACKUP_PLAN"
+        ;;
+    failed)
+        curl -fsS -X POST https://monitoring.example.com/webhook \
+            -d "status=failed&client=$BBS_CLIENT_NAME&plan=$BBS_BACKUP_PLAN"
+        ;;
+esac
 ```
+
+**Example: streaming a large database into the archive without local disk staging**
+
+This is the use case the credential-exposure opt-in is designed for. A multi-TB database can't be dumped to local disk first, but `borg create --content-from-command` reads stdout from a command and stores it as an archive entry, so the dump streams directly into deduplicated borg storage.
+
+Enable **Expose repository credentials to script** on this plugin config, then:
+
+```bash
+#!/usr/bin/env bash
+# /home/bbs/hooks/streaming-pg-dump.sh
+set -euo pipefail
+
+# BORG_PASSCOMMAND and BORG_REPO are set by BBS when expose_passphrase is on.
+# pg_dump streams directly into the archive — no temp file on disk.
+borg create \
+    --content-from-command \
+    "::${BBS_ARCHIVE_NAME}-pgdump" \
+    -- pg_dump --format=custom big_database
+```
+
+> **⚠️ Security note on credential exposure.** Even with the more secure `BORG_PASSCOMMAND`-via-tempfile pattern (instead of putting `BORG_PASSPHRASE` in the env), a malicious or buggy script can still leak credentials — for example by running `env > /tmp/log`, by piping data through external services that echo their environment in error paths, or by `cat`-ing the temp file itself to a remote endpoint. Only enable this option for scripts you control and have reviewed. The temp file is created mode 0600 and deleted as soon as the script exits, but during execution it is readable by the script and any subprocess the script explicitly opens it from.
 
 ### Creating a Shell Hook Configuration
 
@@ -155,11 +184,12 @@ exit 0
 2. Enable **Shell Script Hook** plugin
 3. Click **Add Configuration**
 4. Fill in the configuration:
-   - Configuration name
-   - Pre-backup script path (optional)
-   - Post-backup script path (optional)
-   - Working directory
-   - Timeout (default: 300 seconds)
+   - Configuration name (the label this config is referenced by in plans)
+   - Pre-Backup Script Path (optional)
+   - Post-Backup Script Path (optional)
+   - Abort backup if pre-script fails (checkbox)
+   - Script Timeout (default 300 seconds)
+   - Expose repository credentials to script (advanced; off by default)
 5. Click **Save**
 
 > **Screenshot:** Shell Hook plugin configuration form
@@ -169,10 +199,11 @@ exit 0
 - Scripts must be executable (`chmod +x script.sh`)
 - Scripts run as the agent user (typically `bbs-agent`)
 - Scripts must exist on the client machine, not the BBS server
-- Non-zero exit codes from pre-backup scripts will abort the backup
-- Post-backup scripts run regardless of backup success/failure
+- Non-zero exit codes from pre-backup scripts will abort the backup *if "Abort backup if pre-script fails" is enabled* (it is, by default)
+- Post-backup scripts always run, regardless of whether the backup succeeded — `BBS_BACKUP_STATUS` tells you the outcome
 - Use absolute paths for reliability
 - Test scripts manually before attaching to production backups
+- Available since `AGENT_VERSION 2.29.13`: `BBS_*` context vars are injected, `expose_passphrase` opt-in enables `BORG_PASSCOMMAND` for the script. Older agents only inherit the agent's plain environment.
 
 ---
 
@@ -352,11 +383,10 @@ Plugins create jobs that appear in the Queue:
 
 ### Script Execution Security (Shell Hooks)
 
-- Scripts run as the agent user (limited privileges)
+- Scripts run as the agent user (limited privileges) on the client machine
 - Scripts cannot access BBS server resources
-- Scripts run in the context of the client machine only
-- Validate script sources before deployment
-- Use `Run as User` option carefully (requires sudo privileges for agent)
+- Validate script sources before deployment — anyone able to edit the plugin config can run arbitrary code on the client
+- **Credential exposure** (`expose_passphrase` checkbox) is off by default. When enabled, the agent writes the borg passphrase to a mode-0600 temp file and exports `BORG_PASSCOMMAND=cat <tempfile>` to the script. The temp file is deleted as soon as the script exits. We use `BORG_PASSCOMMAND` rather than `BORG_PASSPHRASE` because env vars are inherited by every subprocess the script spawns — `BORG_PASSCOMMAND` is only consulted when something explicitly shells out to read it (which is borg itself by design), so the leak surface is much smaller. Even so, only enable this for scripts you control and have reviewed.
 
 ## Best Practices
 
