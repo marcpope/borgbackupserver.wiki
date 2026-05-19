@@ -99,6 +99,28 @@ SSH_PORT=2222
 
 You would place an HTTPS reverse proxy (nginx, Caddy, Traefik) in front of the container to handle SSL termination. The container itself serves HTTP on port 80.
 
+### Container Logging
+
+The shipped `docker-compose.yml` sets a sensible cap on container log size:
+
+```yaml
+logging:
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+```
+
+This gives you ~30 MB of recent diagnostics from `docker compose logs bbs` and stops the host disk from filling if the container ever produces a large output burst. You can raise these values if you want more history, or remove the block entirely if you're routing container output to an external log aggregator.
+
+If you're running BBS via `docker run` instead of compose, pass the same options on the command line:
+
+```bash
+docker run ... --log-opt max-size=10m --log-opt max-file=3 marcpope/borgbackupserver:latest
+```
+
+ClickHouse's internal warnings (catalog engine) are emitted to the container's stdout/stderr by design — they're captured by Docker's log driver above. There are no separate ClickHouse log files inside the container to manage.
+
 ## Ports
 
 BBS needs two ports: **HTTP** for the web UI and API, and **SSH** for borg backup data transfer. Both are controlled by variables in your `.env` file:
