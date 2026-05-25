@@ -118,6 +118,28 @@ Removes the client, deprovisions SSH access, and deletes storage.
 GET /api/v1/clients/{id}/repositories
 ```
 
+**Response:**
+```json
+{
+  "repositories": [
+    {
+      "id": 15,
+      "name": "daily-backup",
+      "path": "ssh://bbs-user@host/./daily-backup",
+      "encryption": "repokey-blake2",
+      "storage_type": "local",
+      "size_bytes": 5368709120,
+      "archive_count": 42,
+      "created_at": "2026-03-01 10:00:00",
+      "s3_sync_enabled": true,
+      "s3_last_sync_at": "2026-05-25 02:14:00"
+    }
+  ]
+}
+```
+
+`s3_sync_enabled` reflects the per-repository S3 off-site sync toggle. `s3_last_sync_at` is `null` until the first successful sync.
+
 #### Create Repository (Local)
 ```
 POST /api/v1/clients/{id}/repositories
@@ -187,6 +209,27 @@ DELETE /api/v1/clients/{id}/repositories/{repo_id}
 ```
 
 Blocked if backup plans reference the repo or if jobs are active.
+
+#### Toggle Per-Repository S3 Sync
+```
+PUT /api/v1/repositories/{repo_id}/s3-sync
+```
+
+Enable or disable off-site S3 sync for a single repository. Global S3 credentials must already be configured (Settings > S3 Offsite Sync) for the sync to actually run.
+
+**Request:**
+```json
+{ "enabled": true }
+```
+
+**Response:**
+```json
+{
+  "id": 15,
+  "name": "daily-backup",
+  "s3_sync_enabled": true
+}
+```
 
 ---
 
@@ -448,6 +491,57 @@ Returns both local storage locations and remote SSH configurations:
 }
 ```
 
+#### Create Local Storage Location
+```
+POST /api/v1/storage
+```
+
+Register a new local storage path that BBS can place repositories on. The path must exist as a directory before calling — BBS validates with `is_dir()` but does NOT create the path for you (mount the volume or `mkdir` it on the server first). Updates `/etc/bbs/allowed-storage-paths` so `bbs-ssh-helper` will accept repo operations there.
+
+**Request:**
+```json
+{
+  "label": "Secondary Disk",
+  "path": "/mnt/extra",
+  "is_default": false
+}
+```
+
+`is_default: true` demotes any other existing default. `is_default` defaults to false when omitted.
+
+**Response (201):**
+```json
+{
+  "id": 2,
+  "label": "Secondary Disk",
+  "path": "/mnt/extra",
+  "is_default": false
+}
+```
+
+**Errors:**
+- 400 — `label` and `path` required, path must be absolute, path must exist as a directory
+- 409 — a storage location already exists at that path
+
+#### Storage Capacity
+```
+GET /api/v1/storage/capacity
+```
+
+Provisioned, used, and free bytes for the **default** storage location (the row with `is_default = 1`). Reads `df` server-side; useful for billing, monitoring dashboards, or capacity alerts.
+
+**Response:**
+```json
+{
+  "provisioned_bytes": 10995116277760,
+  "used_bytes": 4617089564672,
+  "free_bytes": 6378026713088
+}
+```
+
+**Errors:**
+- 404 — no default storage location is configured
+
 ---
 
 ## Example: Full Ansible Workflow
@@ -543,6 +637,7 @@ Returns both local storage locations and remote SSH configurations:
 | 403 | Token does not belong to an admin user |
 | 404 | Resource not found |
 | 409 | Conflict (duplicate name/path) |
+| 422 | Unprocessable entity (request rejected by deployment policy) |
 | 429 | Rate limited (too many failed auth attempts) |
 | 500 | Server error |
 
