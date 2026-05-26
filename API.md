@@ -544,6 +544,37 @@ Provisioned, used, and free bytes for the **default** storage location (the row 
 
 ---
 
+### Maintenance Mode
+
+#### Get Maintenance State
+```
+GET /api/v1/maintenance
+```
+
+**Response:**
+```json
+{ "enabled": true }
+```
+
+#### Toggle Maintenance Mode
+```
+POST /api/v1/maintenance
+```
+
+When enabled, the scheduler stops creating new agent jobs and the queue skips agent dispatch. Server-side promotions (catalog, prune, etc.) still run.
+
+**Request:**
+```json
+{ "enabled": true }
+```
+
+**Response:**
+```json
+{ "enabled": true }
+```
+
+---
+
 ## Example: Full Ansible Workflow
 
 ```yaml
