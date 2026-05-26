@@ -544,6 +544,34 @@ Provisioned, used, and free bytes for the **default** storage location (the row 
 
 ---
 
+### S3 Off-site Sync (Global Settings)
+
+#### Get Global S3 Settings
+```
+GET /api/v1/s3-credentials
+```
+
+Returns the current global S3 sync configuration that's shared across all repositories whose plugin config is set to "Use Global S3 Settings".
+
+**Response:**
+```json
+{
+  "endpoint": "https://s3.us-west-1.amazonaws.com",
+  "region": "us-west-1",
+  "bucket": "bbs-offsite",
+  "access_key": "AKIA…",
+  "secret_key": "…",
+  "path_prefix": "",
+  "configured": true
+}
+```
+
+All fields return `null` when unset. `configured` is a convenience boolean — `true` only when endpoint, bucket, and access_key are all populated.
+
+The response includes the secret key. Treat it accordingly — the endpoint requires an admin API token, the same access level as the Settings UI where the secret is otherwise visible.
+
+---
+
 ### Maintenance Mode
 
 #### Get Maintenance State
