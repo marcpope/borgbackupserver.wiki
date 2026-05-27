@@ -597,22 +597,34 @@ GET /api/v1/s3-credentials
 
 Returns the current global S3 sync configuration that's shared across all repositories whose plugin config is set to "Use Global S3 Settings".
 
-**Response:**
+**Query parameters:**
+- `include_secrets=1` — also returns `access_key` and `secret_key`. Requires a token created with the Display Secrets capability; other tokens get HTTP 403. Each call with this flag is logged to `server_log` for audit.
+
+**Response (without `include_secrets`):**
 ```json
 {
   "endpoint": "https://s3.us-west-1.amazonaws.com",
   "region": "us-west-1",
   "bucket": "bbs-offsite",
-  "access_key": "AKIA…",
-  "secret_key": "…",
   "path_prefix": "",
   "configured": true
 }
 ```
 
-All fields return `null` when unset. `configured` is a convenience boolean — `true` only when endpoint, bucket, and access_key are all populated.
+**Response (with `?include_secrets=1`):**
+```json
+{
+  "endpoint": "https://s3.us-west-1.amazonaws.com",
+  "region": "us-west-1",
+  "bucket": "bbs-offsite",
+  "path_prefix": "",
+  "access_key": "AKIA…",
+  "secret_key": "…",
+  "configured": true
+}
+```
 
-The response includes the secret key. **Requires a token created with the Display Secrets capability** — other tokens get HTTP 403.
+Fields return `null` when unset. `configured` is a convenience boolean — `true` only when endpoint, bucket, and access_key are all populated; computed server-side so it works without `include_secrets`.
 
 ---
 
