@@ -592,6 +592,42 @@ Provisioned, used, and free bytes for the **default** storage location (the row 
 
 ### S3 Off-site Sync (Global Settings)
 
+#### Set Global S3 Settings
+```
+POST /api/v1/s3-credentials
+```
+
+Write the global S3 sync configuration. All five credential fields are required; `path_prefix` is optional.
+
+**Request:**
+```json
+{
+  "endpoint": "https://s3.us-west-1.amazonaws.com",
+  "region": "us-west-1",
+  "bucket": "bbs-offsite",
+  "access_key": "AKIA…",
+  "secret_key": "…",
+  "path_prefix": ""
+}
+```
+
+**Response:**
+```json
+{ "status": "ok", "fields": ["s3_endpoint", "s3_region", "s3_bucket", "s3_access_key", "s3_secret_key", "s3_path_prefix"] }
+```
+
+#### Clear Global S3 Settings
+```
+DELETE /api/v1/s3-credentials
+```
+
+Removes the global S3 configuration and sets `enabled = 0` on every per-repository S3 sync row.
+
+**Response:**
+```json
+{ "status": "ok", "disabled_repositories": 12 }
+```
+
 #### Get Global S3 Settings
 ```
 GET /api/v1/s3-credentials
