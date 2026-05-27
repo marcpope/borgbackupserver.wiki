@@ -210,6 +210,44 @@ DELETE /api/v1/clients/{id}/repositories/{repo_id}
 
 Blocked if backup plans reference the repo or if jobs are active.
 
+#### List All Repositories (Across Clients)
+```
+GET /api/v1/repositories
+```
+
+Returns every repository on the server, grouped under their owning client. Useful for inventory, capacity reporting, or escrow tooling.
+
+**Query parameters:**
+- `include_secrets=1` — also returns the decrypted `passphrase` field per repo. Intended for operator escrow ("export every repo passphrase to safe storage in case of disaster"). Each call that includes this flag is logged to `server_log` with the token name + source IP for audit.
+
+**Response:**
+```json
+{
+  "repositories": [
+    {
+      "id": 5,
+      "agent_id": 2,
+      "agent_name": "web-server-01",
+      "name": "daily",
+      "path": "ssh://bbs-user@host//path/to/repo",
+      "encryption": "repokey-blake2",
+      "storage_type": "local",
+      "size_bytes": 5368709120,
+      "archive_count": 42,
+      "created_at": "2026-03-01 10:00:00",
+      "s3_sync_enabled": true,
+      "s3_last_sync_at": "2026-05-25 02:14:00",
+      "passphrase": "ABCD-1234-EFGH-5678-IJKL"
+    }
+  ],
+  "include_secrets": true
+}
+```
+
+`passphrase` is only present when `include_secrets=1` is set. It's null for repos with `encryption=none`.
+
+---
+
 #### Toggle Per-Repository S3 Sync
 ```
 PUT /api/v1/repositories/{repo_id}/s3-sync
