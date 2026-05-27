@@ -697,6 +697,168 @@ When enabled, the scheduler stops creating new agent jobs and the queue skips ag
 
 ---
 
+### Users
+
+#### List Users
+```
+GET /api/v1/users
+```
+
+**Response:**
+```json
+{
+  "users": [
+    {
+      "id": 1,
+      "username": "admin",
+      "email": "admin@example.com",
+      "role": "admin",
+      "all_clients": true,
+      "auth_provider": "local",
+      "oidc_status": "active",
+      "totp_enabled": true,
+      "timezone": "America/New_York",
+      "time_format": "24h"
+    }
+  ]
+}
+```
+
+Password hashes and TOTP secrets are never returned.
+
+#### Get One User
+```
+GET /api/v1/users/{id}
+```
+
+Returns the same shape as a single entry in the list.
+
+#### Create User
+```
+POST /api/v1/users
+```
+
+**Request:**
+```json
+{
+  "username": "alice",
+  "email": "alice@example.com",
+  "password": "at-least-eight-chars",
+  "role": "user"
+}
+```
+
+`role` is `"user"` or `"admin"` and defaults to `"user"`. Returns the new user (201) on success.
+
+#### Update User
+```
+PUT /api/v1/users/{id}
+```
+
+All fields optional — only the provided keys are updated:
+
+```json
+{
+  "email": "alice@new-domain.com",
+  "password": "rotated-password",
+  "role": "admin",
+  "all_clients": true,
+  "timezone": "UTC",
+  "time_format": "24h",
+  "reset_totp": true
+}
+```
+
+`reset_totp: true` clears the user's stored 2FA secret (account recovery). Re-enrolling 2FA still has to happen via the UI's QR-code flow.
+
+Username changes are not supported via this endpoint — do it in the UI if needed.
+
+#### Delete User
+```
+DELETE /api/v1/users/{id}
+```
+
+Refuses (409) to delete the last admin or the user the calling API token belongs to.
+
+---
+
+### Server Log
+
+#### List Log Entries
+```
+GET /api/v1/log
+```
+
+**Query parameters:**
+- `level` — `info`, `warning`, or `error`
+- `agent_id` — filter to one client
+- `since` — ISO-style timestamp, e.g. `2026-05-27 00:00:00`
+- `limit` — max 500, default 100
+- `offset` — pagination
+
+**Response:**
+```json
+{
+  "log": [
+    {
+      "id": 4815,
+      "agent_id": 7,
+      "agent_name": "web-01",
+      "backup_job_id": 1623,
+      "level": "info",
+      "message": "Backup completed for plan \"daily\"",
+      "created_at": "2026-05-27 02:00:13"
+    }
+  ],
+  "total": 12042,
+  "limit": 100,
+  "offset": 0
+}
+```
+
+---
+
+### Schedules
+
+#### List All Schedules
+```
+GET /api/v1/schedules
+```
+
+Flat aggregated view of every backup plan + its schedule + most recent status across all clients. Useful for monitoring tools or oncall dashboards that need a single endpoint instead of fanning out per-client.
+
+**Response:**
+```json
+{
+  "schedules": [
+    {
+      "plan_id": 5,
+      "plan_name": "daily",
+      "plan_enabled": true,
+      "agent_id": 7,
+      "agent_name": "web-01",
+      "agent_status": "online",
+      "repository_id": 12,
+      "repository_name": "main",
+      "frequency": "daily",
+      "times": "02:00",
+      "day_of_week": null,
+      "day_of_month": null,
+      "timezone": "America/New_York",
+      "schedule_enabled": true,
+      "next_run": "2026-05-28 02:00:00",
+      "last_run": "2026-05-27 02:00:00",
+      "last_status": "completed",
+      "last_completed_at": "2026-05-27 02:04:32"
+    }
+  ]
+}
+```
+
+`schedule_enabled` is `null` if the plan has no schedule row (a "manual" plan that's never triggered automatically).
+
+---
+
 ## Example: Full Ansible Workflow
 
 ```yaml
