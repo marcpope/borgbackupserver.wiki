@@ -12,7 +12,9 @@ Authorization: Bearer bbs_tok_...
 
 ### Token Capabilities
 
-Tokens default to full admin access except for *secret material* — repository passphrases and S3 credentials. To allow a token to read secrets, check **Display Secrets** when creating it (Settings → API → Create Token). Tokens without this capability that try to call `?include_secrets=1` or `GET /api/v1/s3-credentials` get HTTP 403.
+Tokens default to full admin access except for *secret material* — repository passphrases and S3 credentials. Endpoints that can return secrets accept an opt-in `?include_secrets=1` flag; calling them without the flag returns the same response minus the secret fields. Tokens created without the **Display Secrets** capability get HTTP 403 when they request `?include_secrets=1` — they can still call the endpoint, they just don't get secrets back.
+
+To allow a token to read secrets, check **Display Secrets** when creating it (Settings → API → Create Token).
 
 This is intentional defense in depth — most automation (provisioning, monitoring, inventory) doesn't need passphrases, so leaving the flag off limits the blast radius if that token leaks. Only mint a Display Secrets token when you actually need one (escrow exports, disaster recovery tooling), and prefer rotating it after each use.
 
