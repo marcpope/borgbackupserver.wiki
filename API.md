@@ -10,6 +10,12 @@ All API requests require a Bearer token in the `Authorization` header:
 Authorization: Bearer bbs_tok_...
 ```
 
+### Token Capabilities
+
+Tokens default to full admin access except for *secret material* — repository passphrases and S3 credentials. To allow a token to read secrets, check **Display Secrets** when creating it (Settings → API → Create Token). Tokens without this capability that try to call `?include_secrets=1` or `GET /api/v1/s3-credentials` get HTTP 403.
+
+This is intentional defense in depth — most automation (provisioning, monitoring, inventory) doesn't need passphrases, so leaving the flag off limits the blast radius if that token leaks. Only mint a Display Secrets token when you actually need one (escrow exports, disaster recovery tooling), and prefer rotating it after each use.
+
 ### Creating Tokens
 
 **Via Web UI:** Settings > API tab > Create Token
@@ -218,7 +224,7 @@ GET /api/v1/repositories
 Returns every repository on the server, grouped under their owning client. Useful for inventory, capacity reporting, or escrow tooling.
 
 **Query parameters:**
-- `include_secrets=1` — also returns the decrypted `passphrase` field per repo. Intended for operator escrow ("export every repo passphrase to safe storage in case of disaster"). Each call that includes this flag is logged to `server_log` with the token name + source IP for audit.
+- `include_secrets=1` — also returns the decrypted `passphrase` field per repo. Intended for operator escrow ("export every repo passphrase to safe storage in case of disaster"). Each call that includes this flag is logged to `server_log` with the token name + source IP for audit. **Requires a token created with the Display Secrets capability** — other tokens get HTTP 403.
 
 **Response:**
 ```json
@@ -606,7 +612,7 @@ Returns the current global S3 sync configuration that's shared across all reposi
 
 All fields return `null` when unset. `configured` is a convenience boolean — `true` only when endpoint, bucket, and access_key are all populated.
 
-The response includes the secret key. Treat it accordingly — the endpoint requires an admin API token, the same access level as the Settings UI where the secret is otherwise visible.
+The response includes the secret key. **Requires a token created with the Display Secrets capability** — other tokens get HTTP 403.
 
 ---
 
