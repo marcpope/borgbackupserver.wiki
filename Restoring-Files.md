@@ -15,7 +15,7 @@ The restore interface displays all available recovery points (backup archives) f
 
 ## Browsing Archives
 
-The restore interface lists all backup archives across all repositories for the selected client. Each archive entry displays:
+The restore interface lists all backup archives across all repositories for the selected client. Each archive entry displays (locked recovery points — see [[Repositories]] → Recovery Point Locking — restore normally; the lock only prevents pruning and deletion):
 
 - **Archive name**: Typically formatted as `{hostname}-{timestamp}`
 - **Repository**: Which repository contains this archive

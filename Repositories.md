@@ -157,6 +157,38 @@ A table of the most recent jobs for this repository, showing time, type, status,
 
 ---
 
+## Recovery Point Locking
+
+*Available in v2.64.0 and later.*
+
+Any recovery point (archive) can be **locked** so it is never pruned by retention rules and cannot be deleted — useful when a specific point-in-time backup must be preserved, for example during litigation, an audit, or an incident investigation.
+
+### Locking a Recovery Point
+
+1. Open the repository's detail page
+2. In the archives table, click the **padlock button** on the archive's row
+3. Confirm — the archive is immediately excluded from pruning
+
+Locked recovery points display a **Locked** badge in the archives list.
+
+### What a Lock Protects
+
+- **Pruning**: retention rules skip locked archives entirely. Protection is enforced inside borg itself — the archive is renamed with a reserved prefix that the prune filter can never match — so it holds on local and Remote SSH repositories alike.
+- **Deletion**: the archive's Delete action is disabled while locked. Deleting the repository or the client is also blocked while it contains locked archives, so the lock has no back door.
+
+### Unlocking
+
+Click the **unlock button** on the archive's row. The recovery point returns to normal retention rules and may be pruned on the next cycle if it falls outside your retention policy.
+
+### Notes
+
+- If a backup or other job is running on the repository when you click, the lock/unlock is queued automatically and applies as soon as the current job finishes — it appears on the Queue page with a padlock icon.
+- In repositories with a single backup plan, holding any lock also stops the automatic pruning of orphaned or imported archives (pruning becomes scoped to plan-created archives while locks exist).
+- S3 offsite mirrors are byte copies of the repository, so a locked archive is preserved in the mirror as well.
+- Locking protects against actions within BBS and borg pruning. It does not make the underlying storage immutable — anyone with direct filesystem access to the repository can still remove data.
+
+---
+
 ## Repository Maintenance
 
 The repository detail page provides four maintenance operations. All operations are queued as jobs and can be monitored on the Queue page. Maintenance buttons are disabled while a job is actively running on the repository.

@@ -168,6 +168,8 @@ The retention policy determines how long backups are kept using borg's prune com
 - **Keep last N months**: Number of monthly archives to keep (default: 6)
 - **Keep last N years**: Number of yearly archives to keep (default: 0)
 
+> **Note:** Recovery points that have been **locked** on the repository's detail page are never pruned, regardless of the retention policy. See [[Repositories]] → Recovery Point Locking.
+
 **How retention works:**
 
 After each backup, borg automatically runs the prune command with your specified retention policy. Borg intelligently selects which archives to keep based on:
