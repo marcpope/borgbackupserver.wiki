@@ -161,7 +161,9 @@ A table of the most recent jobs for this repository, showing time, type, status,
 
 *Available in v2.64.0 and later.*
 
-Any recovery point (archive) can be **locked** so it is never pruned by retention rules and cannot be deleted — useful when a specific point-in-time backup must be preserved, for example during litigation, an audit, or an incident investigation.
+<img width="539" height="80" alt="image" src="https://github.com/user-attachments/assets/9b5a3471-5f88-4692-babc-9257845c95e2" />
+
+Any recovery point (archive) can be **locked** so it is never pruned by retention rules and cannot be deleted — useful when a specific point-in-time backup must be preserved, for example during litigation, an audit, or an incident investigation. Note that your repository can grow much larger with locked recovery points, plan accordingly. 
 
 ### Locking a Recovery Point
 
@@ -174,7 +176,9 @@ Locked recovery points display a **Locked** badge in the archives list.
 ### What a Lock Protects
 
 - **Pruning**: retention rules skip locked archives entirely. Protection is enforced inside borg itself — the archive is renamed with a reserved prefix that the prune filter can never match — so it holds on local and Remote SSH repositories alike.
-- **Deletion**: the archive's Delete action is disabled while locked. Deleting the repository or the client is also blocked while it contains locked archives, so the lock has no back door.
+- **Deletion**: the archive's Delete action is disabled while locked. Deleting the repository or the client is also blocked while it contains locked archives.
+
+Note: If someone has ssh root/admin access to the server, the repo can be deleted. The lock is only in the BBS Software. Consider using S3 Mirroring with Object Lock for Sensitive Data.
 
 ### Unlocking
 
