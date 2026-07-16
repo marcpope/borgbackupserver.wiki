@@ -145,11 +145,14 @@ Features:
 
 ## Editing Clients
 
+<img height="500" alt="client settings" src="https://github.com/user-attachments/assets/d3aea807-8cdb-4448-9ed6-071ad98ca237" />
+
+
 To edit a client:
 
 1. Navigate to the client detail page
 2. Click the **Edit** button
-3. Modify the client name or owner
+3. Modify the client name or owner, override server hostname and port, enable WAKE ON LAN for clients on same network as BBS.
 4. Click **Save Changes**
 
 ## Deleting Clients
