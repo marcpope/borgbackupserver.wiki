@@ -14,6 +14,8 @@ This page outlines the hardware, software, and network requirements for running 
 
 ## Hardware Requirements
 
+BBS Server was designed to handle backups of dozens of agents and requires resources to backup properly.
+
 ### CPU
 
 - **Minimum:** 2 CPU cores
@@ -24,7 +26,7 @@ The BBS server handles repository maintenance (prune, compact, check), job sched
 ### Memory (RAM)
 
 - **Minimum:** 2 GB RAM
-- **Recommended:** 4 GB+ RAM
+- **Recommended:** 4-8 GB+ RAM
 
 Memory requirements scale with:
 - Number of concurrent backup jobs
@@ -35,9 +37,10 @@ For servers managing 10+ clients or repositories larger than 500GB, consider mor
 
 ### Storage
 
-Storage requirements depend on how you configure your repositories. BBS supports two storage modes:
+Storage requirements depend on how you configure your repositories. BBS supports multiple storage methods:
 
 - **Local repositories** — stored on the BBS server's disk (default)
+- **Network Attached Storage** - via NFS Mounts (or Docker Mounts)
 - **Remote SSH repositories** — stored on a remote host like rsync.net, BorgBase, or Hetzner (see [[Remote Storage]])
 
 You can mix both modes — some repositories local, others remote.
@@ -46,8 +49,8 @@ You can mix both modes — some repositories local, others remote.
 
 When using local repositories, the BBS server stores all BorgBackup repository data on its own disk. Plan storage accordingly:
 
-- **Minimum:** 50 GB for system and BBS software
-- **Recommended:** 2-3x the total size of all data being backed up across all clients
+- **Minimum System Disk:** 50-100 GB for system databases, catalog data, and BBS software. (Consider more if you have lots of recovery points)
+- **Repo Storage:** 2-3x the total size of all data being backed up across all clients
 
 **Why 2-3x?** While BorgBackup's deduplication is highly efficient, you need overhead for:
 - Initial full backups (before deduplication kicks in)
@@ -59,9 +62,9 @@ When using local repositories, the BBS server stores all BorgBackup repository d
 
 #### Remote SSH Repository Storage
 
-When using remote SSH repositories, backup data is stored entirely on the remote host — no repository data is stored on the BBS server. However, the BBS server still stores **catalog metadata** (file listings and archive indexes) in its MySQL database so that the file browser and search remain fully functional for restores. This metadata is relatively small — typically a few MB per archive depending on the number of files.
+When using remote SSH repositories, backup data is stored entirely on the remote host — no repository data is stored on the BBS server. However, the BBS server still stores **catalog metadata** (file listings and archive indexes) in its ClickHouse database so that the file browser and search remain fully functional for restores. This metadata is relatively small — typically a few MB per archive depending on the number of files but can add up if you have many recovery points, millions of files and lots of agents. (Note: I have 25 agents on 1 server with 922 backup points between all, 1.1Billion rows and ClickHouse occupies 50GB). It's very efficient.
 
-For a fully remote setup, the BBS server itself only needs enough disk for the operating system, BBS application, MySQL database, and catalog metadata. A 50 GB disk is sufficient even when managing many terabytes of remote backup data.
+For a fully remote setup, the BBS server itself only needs enough disk for the operating system, BBS application, ClickHouse DB, MySQL database, and catalog metadata. A 50-100 GB disk is sufficient even when managing many terabytes of remote backup data.
 
 #### Storage Configuration Recommendations
 
@@ -77,7 +80,7 @@ For a fully remote setup, the BBS server itself only needs enough disk for the o
    A hybrid setup (SSD for database/cache, HDD for repos) offers good performance at reasonable cost.
 
 3. **RAID/Redundancy**
-   - Use RAID 1, RAID 10, or hardware RAID for fault tolerance
+   - Use ZFS RAIDZ1/Z2, Traditional RAID 1, RAID 10, or hardware RAID for fault tolerance
    - BBS does not provide storage-level redundancy; hardware failure can result in data loss
    - Consider offsite sync to S3 for additional protection (see [[S3 Offsite Sync]]) or use [[Remote Storage]] for geographic redundancy
 
@@ -86,13 +89,13 @@ For a fully remote setup, the BBS server itself only needs enough disk for the o
 ### IP Address
 
 - **Recommended:** Static IP address
-- Dynamic DNS can work but is not recommended for production use
+- Dynamic DNS can work but is not recommended for production use. People have been successful with CloudFlare Tunnels for Remote Agents
 
 ### DNS
 
 - An **A record** pointing to your server's IP address (e.g., `backups.example.com → 1.2.3.4`)
 - Required for SSL certificate generation via Let's Encrypt
-- Not required for LAN-only installations (can use IP address directly)
+- Not required for LAN-only installations (can use IP address directly).
 
 ### Ports
 
@@ -123,6 +126,7 @@ The following software is **automatically installed** by the `bbs-install` scrip
 
 - **PHP 8.1 or newer** (with required extensions: pdo_mysql, mbstring, curl, xml, zip, intl, gd, ssh2)
 - **MySQL 8.0 or newer**
+- **ClickHouse** for catalog storage
 - **Apache 2.4** (with mod_rewrite, mod_ssl)
 - **BorgBackup 1.2+**
 - **Python 3.8+** (for the BBS agent)
@@ -135,7 +139,7 @@ See [[Installation]] for the automated installation process.
 
 ## Client Machine Requirements
 
-Machines being backed up (clients) need **network access** to the BBS server on ports 22 (SSH) and 443 (HTTPS). The BBS agent handles everything else — BorgBackup is installed automatically.
+Machines being backed up (clients) need **network access** to the BBS server on ports 22 (SSH) and 443 (HTTPS). The BBS agent handles everything else — BorgBackup is installed automatically. These ports can be altered in settings and docker setup.
 
 | Platform | Requirements | Setup Guide |
 |----------|-------------|-------------|
@@ -143,14 +147,10 @@ Machines being backed up (clients) need **network access** to the BBS server on 
 | **macOS** | Python 3 (included with macOS), Full Disk Access | [[macOS Agent Setup]] |
 | **Windows** | Windows 10/11 64-bit, Administrator access | [[Windows Agent Setup]] |
 
-If using the **Database Backup plugin**, clients also need sufficient disk space for temporary database dumps.
+If using the **Database Backup plugins**, clients also need sufficient disk space for temporary database dumps.
 
 ## Browser Requirements
 
-The BBS web interface supports modern browsers:
+The BBS web interface supports modern browsers, but Chrome with Latest Updates (Recommended)
 
-- Chrome/Edge 90+
-- Firefox 88+
-- Safari 14+
-
-JavaScript must be enabled. Internet Explorer is not supported.
+JavaScript must be enabled. 
