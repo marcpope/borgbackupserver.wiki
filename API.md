@@ -115,6 +115,8 @@ PUT /api/v1/clients/{id}
 DELETE /api/v1/clients/{id}
 ```
 
+Blocked (`409`) if any of the client's repositories contains **locked recovery points** — unlock them first.
+
 Removes the client, deprovisions SSH access, and deletes storage.
 
 ---
@@ -216,7 +218,73 @@ Only local repos can be renamed. Blocked while jobs are active.
 DELETE /api/v1/clients/{id}/repositories/{repo_id}
 ```
 
-Blocked if backup plans reference the repo or if jobs are active.
+Blocked if backup plans reference the repo, if jobs are active, or if the repository contains **locked recovery points** (see Recovery Points below — unlock them first).
+
+#### List Recovery Points (Archives)
+```
+GET /api/v1/clients/{id}/repositories/{repo_id}/archives
+```
+
+Lists a repository's recovery points (borg archives), newest first, including each one's lock state. Use this to find the `id` of the archive you want to lock.
+
+**Response:**
+```json
+{
+  "archives": [
+    {
+      "id": 128,
+      "name": "plan5-2026-07-16_02-00-01",
+      "file_count": 84213,
+      "original_size": 5368709120,
+      "deduplicated_size": 214748364,
+      "locked": false,
+      "created_at": "2026-07-16 02:00:14"
+    }
+  ]
+}
+```
+
+#### Lock / Unlock a Recovery Point
+```
+POST /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}/lock
+```
+
+Locks or unlocks a specific recovery point (legal hold, #314). A locked recovery point is **never pruned by retention rules and cannot be deleted** — nor can its repository or client be deleted while it exists. Protection is enforced inside borg itself, so it holds on local and Remote SSH repositories alike.
+
+**Request:**
+```json
+{ "locked": true }
+```
+
+`true` locks, `false` unlocks. The call is **idempotent** — locking an already-locked archive returns `200` with `result: "already"`.
+
+**Response (applied immediately):**
+```json
+{
+  "status": "ok",
+  "result": "locked",
+  "message": "Archive locked — it will never be pruned or deleted until unlocked.",
+  "name": "locked.plan5-2026-07-16_02-00-01",
+  "locked": true
+}
+```
+
+`result` is one of `locked`, `unlocked`, `already`, or `queued`.
+
+**Response (repository busy — `202 Accepted`):** if a backup or other job is running on the repository, the change is queued and applied automatically when that job finishes:
+```json
+{
+  "status": "ok",
+  "result": "queued",
+  "message": "Lock queued — the repository is busy, so it will apply automatically when the current job finishes.",
+  "name": "plan5-2026-07-16_02-00-01",
+  "locked": true
+}
+```
+
+Locking renames the archive with a `locked.` prefix so borg's prune filter can never select it — that prefix is why a locked archive's `name` changes. Unlocking renames it back.
+
+---
 
 #### List All Repositories (Across Clients)
 ```
