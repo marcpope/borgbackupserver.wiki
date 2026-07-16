@@ -51,6 +51,8 @@ Specify the paths to back up. You can enter paths in two formats:
 /etc /var/www /home
 ```
 
+NEW FEATURE: Browse directories. Connect to the agent and stream folders/files to BBS for easier selection. May take 30-seconds to establish the initial connection, then it keeps a faster connection until closed. 
+
 **Tips:**
 - Use absolute paths (starting with `/`)
 - Include parent directories rather than many individual files (more efficient)
