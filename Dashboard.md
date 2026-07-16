@@ -2,7 +2,7 @@
 
 The Dashboard is the main landing page of BBS, accessible at the root route (`/`). It provides an at-a-glance overview of your entire backup infrastructure, including client status, storage usage, recent activity, and upcoming scheduled backups.
 
-![Example Dashboard](https://github.com/user-attachments/assets/de111384-9c9e-4aca-9fe2-002c1a252d9e)
+<img width="100%" alt="Borg Backup Server Web GUI Dashboard" src="https://github.com/user-attachments/assets/923a7fbb-bcce-4e72-8038-a99fa0a299f9" />
 
 ## Stat Cards
 
