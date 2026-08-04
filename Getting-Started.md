@@ -48,23 +48,12 @@ The client is created and you'll see a one-time API key displayed.
 
 The BBS agent is a Python script that runs on the machine being backed up. It polls the BBS server for backup tasks and executes them.
 
-### Download the Agent
+### Install the Agent
 
-On the client machine, download the agent script:
-
-```bash
-curl -sSL https://backups.example.com/get-agent -o bbs-agent.py
-chmod +x bbs-agent.py
-```
-
-(Replace `backups.example.com` with your BBS server's hostname)
-
-### Register the Agent
-
-Run the agent with the `--server` and `--api-key` flags to register it:
+On the client machine, run the one-line installer (it downloads the agent, registers it, and installs a system service). The easiest way is to copy the exact command from the client's **Install** tab in the BBS web interface — it comes pre-filled with your server URL and API key:
 
 ```bash
-sudo python3 bbs-agent.py --server https://backups.example.com --api-key YOUR_API_KEY
+curl -s https://backups.example.com/get-agent | sudo bash -s -- --server https://backups.example.com --key YOUR_API_KEY
 ```
 
 Replace:
@@ -72,21 +61,12 @@ Replace:
 - `YOUR_API_KEY` with the API key you copied in Step 2
 
 **What this does:**
+- Installs Borg (if needed) and downloads the agent to `/opt/bbs-agent`
 - Registers the agent with the BBS server
-- Creates a systemd service to run the agent automatically
 - Generates SSH keys for BorgBackup communication
-- Starts the agent service
+- Installs and starts a system service (systemd on most Linux distros) so the agent keeps running
 
-You should see output like:
-
-```
-[INFO] Registering agent with server...
-[INFO] Registration successful
-[INFO] Installing systemd service...
-[INFO] Service installed: bbs-agent.service
-[INFO] Starting agent...
-[INFO] Agent is running
-```
+> **Note:** The agent must run on a real host (or a dedicated agent container) with a service manager. Don't install it inside the BBS server container itself — containers have no systemd, so the agent can't keep running and the client will drop to "Offline" after registration. BBS never backs up data mounted into its own container; backups always run through an agent. If the data lives on a NAS/Docker host, install the agent on that host, or use the [[Docker Agent Setup]] to run the agent as its own container with your data mounted into it.
 
 ### Verify the Agent is Running
 
