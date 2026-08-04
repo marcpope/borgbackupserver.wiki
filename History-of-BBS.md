@@ -6,4 +6,4 @@ Borg Backup Server began in 2018 as a PHP project built by Marc Pope at Falcon I
 
 ![Original Borg Backup Server](img/original-borg-server.png)
 
-*This original instance from 2019 is still running backup jobs. Multiple versions existed across different datacenters.*
+*This original instance from 2019 (retired in May 2026). Multiple versions existed across different datacenters.*
