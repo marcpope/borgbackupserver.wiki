@@ -8,6 +8,7 @@ This page outlines the hardware, software, and network requirements for running 
 
 - Ubuntu Server 22.04 LTS (recommended) 
 - Ubuntu Server 24.04 LTS (recommended)
+- Ubuntu Server 26.04 LTS (requires BBS v2.66.0 or newer — earlier versions fail to provision clients on 26.04)
 - **Debian** — supported via the [[Docker Installation]] (the Docker image runs on Debian)
 
 **Important:** The standard installer (`bbs-install`) is designed for Ubuntu or Debian Server. Other Linux distributions may encounter compatibility issues with the installer and updater scripts. For non-Ubuntu systems, use the [[Docker Installation]] instead.

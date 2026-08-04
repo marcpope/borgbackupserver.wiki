@@ -26,7 +26,7 @@ This section walks through installing BBS on a fresh Ubuntu Server.
 
 Before installing BBS, ensure you have:
 
-1. **Fresh Ubuntu Server 22.04 LTS or newer**
+1. **Fresh Ubuntu Server 22.04 LTS or newer** (22.04, 24.04, and 26.04 are supported; 26.04 needs BBS v2.66.0+)
    - Minimal or standard installation
    - At least 2GB RAM, 50GB disk (see [[System Requirements]] for detailed requirements)
 
