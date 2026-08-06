@@ -36,6 +36,8 @@ services:
       BBS_API_KEY: abc123def456...
     volumes:
       # Persist the SSH key the server issues on first registration.
+      # Borg's cache and config also live under this volume, so incremental
+      # backups stay fast across container restarts and recreates.
       - bbs-agent-config:/etc/bbs-agent
 
       # Bind-mount the paths you want to back up at the SAME path inside
