@@ -4,7 +4,6 @@ The Dashboard is the main landing page of BBS, accessible at the root route (`/`
 
 ![The BBS dashboard](img/dashboard.jpg)
 
-
 ## Stat Cards
 
 At the top of the dashboard, you'll find a series of stat cards displaying key metrics:
