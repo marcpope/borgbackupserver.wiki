@@ -4,7 +4,6 @@ The Dashboard is the main landing page of BBS, accessible at the root route (`/`
 
 ![The BBS dashboard](img/dashboard.jpg)
 
-<img width="100%" alt="Borg Backup Server Web GUI Dashboard" src="https://github.com/user-attachments/assets/923a7fbb-bcce-4e72-8038-a99fa0a299f9" />
 
 ## Stat Cards
 
