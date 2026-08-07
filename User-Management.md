@@ -49,7 +49,7 @@ Navigate to user management via:
 - **Settings** → Users section (admins only)
 - Or direct URL: `/users`
 
-> **Screenshot:** User management page showing list of users
+![User management page showing list of users](img/users.jpg)
 
 ### User List
 
@@ -80,8 +80,6 @@ The user list displays:
    - **Role**: Select Admin or User
    - **Timezone**: User's local timezone for timestamp display
 3. Click **Create User**
-
-> **Screenshot:** User creation form
 
 ### Username Requirements
 
@@ -123,8 +121,6 @@ The user list displays:
    - Password (leave blank to keep unchanged)
 3. Click **Save**
 
-> **Screenshot:** User edit form
-
 ### Changing User Role
 
 **Promoting to Admin**:
@@ -162,8 +158,6 @@ The user list displays:
    - **Option B**: Remove client ownership (clients become unassigned, accessible only by admins)
 4. User is permanently deleted
 
-> **Screenshot:** User deletion confirmation dialog with client reassignment options
-
 ### Important Notes
 
 - **Cannot Delete Self**: You cannot delete your own user account
@@ -182,15 +176,11 @@ The user list displays:
 2. In the **Assigned Clients** section, check the clients this user should access
 3. Save
 
-> **Screenshot:** User edit form with client assignment checkboxes
-
 **Method 2: From Client Detail**:
 1. Go to client detail page
 2. Click **Settings** tab
 3. Change **Owner** dropdown to the desired user
 4. Save
-
-> **Screenshot:** Client settings tab with owner dropdown
 
 ### Ownership Rules
 
@@ -220,7 +210,7 @@ Each user can manage their own profile settings.
 - Click username in top-right corner → **Profile**
 - Or navigate to `/profile`
 
-> **Screenshot:** Profile page showing user settings
+![Profile page showing user settings](img/profile.jpg)
 
 ### Profile Settings
 
@@ -305,8 +295,6 @@ Users can customize which notifications they receive via email.
    - **Daily Digest**: Receive one email per day summarizing all notifications
 4. Set digest time (e.g., 8:00 AM)
 5. Save
-
-> **Screenshot:** Profile notification preferences
 
 **Note**: Admin must configure SMTP settings (Settings → Email) before users can receive email notifications.
 

@@ -2,6 +2,8 @@
 
 BBS (Borg Backup Server) is a web-based backup management platform built on BorgBackup. It provides a centralized interface for managing backups across all your servers and workstations, with automated scheduling, monitoring, and file-level restoration.
 
+![The BBS dashboard](img/dashboard.jpg)
+
 ## What is BorgBackup?
 
 BorgBackup is a deduplicating backup program that efficiently stores data by saving only unique chunks. This means your daily backups consume minimal additional space, making it ideal for frequent backups with long retention periods. BorgBackup also provides compression and encryption out of the box, ensuring your backups are both efficient and secure.

@@ -23,7 +23,7 @@ To create a new backup plan:
 4. Configure the plan settings (see below)
 5. Click **Save Plan**
 
-> **Screenshot:** Backup plan creation form showing all configuration options
+![Backup plan creation form showing all configuration options](img/create-plan.jpg)
 
 ### Plan Name
 

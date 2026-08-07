@@ -46,7 +46,7 @@ Upon creation, BBS automatically generates:
 - An SSH key pair (Ed25519) for secure borg repository access
 - A dedicated Unix user account (`bbs-{agent-id}`) on the server
 
-The API key is displayed once after creation. You'll need this key to configure the agent on the client machine. See [[Agent-Setup]] for installation instructions.
+The API key is displayed once after creation. You'll need this key to configure the agent on the client machine. See [[Linux Agent Setup|Agent Setup]] for installation instructions.
 
 ## Client Detail Page
 
@@ -178,4 +178,4 @@ The update is queued as a task, and the agent will download and install the new 
 
 ---
 
-**Next:** [[Agent-Setup]] | [[Repositories]] | [[Backup-Plans]]
+**Next:** [[Linux Agent Setup|Agent Setup]] | [[Repositories]] | [[Backup-Plans]]

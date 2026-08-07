@@ -15,15 +15,13 @@ Settings are organized into tabs:
 7. **Update** — BBS and agent version management
 8. **Borg Version** — Borg binary version control
 
-> **Screenshot:** Settings page showing all tabs
+![Settings page showing all tabs](img/settings-general.jpg)
 
 ---
 
 ## General Tab
 
 Core system configuration options.
-
-> **Screenshot:** General tab showing all settings
 
 ### Server Hostname
 
@@ -269,8 +267,6 @@ See [[Notifications]] for detailed setup instructions and the full list of suppo
 
 Create reusable backup templates with predefined directory paths and exclusion patterns.
 
-> **Screenshot:** Templates tab showing template list
-
 ### What Are Templates?
 
 Templates are pre-configured sets of:
@@ -291,8 +287,6 @@ Templates are pre-configured sets of:
    - **Directories**: One path per line, absolute paths
    - **Exclusions**: One pattern per line (glob patterns supported)
 3. Click **Save**
-
-> **Screenshot:** Template creation form
 
 ### Template Example: WordPress Site
 
@@ -341,8 +335,6 @@ When creating or editing a backup plan:
 3. Modify as needed (template values are copied, not linked)
 4. Save the backup plan
 
-> **Screenshot:** Backup plan form with template dropdown
-
 ### Editing and Deleting Templates
 
 - **Edit**: Click the edit icon next to a template
@@ -355,7 +347,7 @@ When creating or editing a backup plan:
 
 Manage BBS server and agent software updates.
 
-> **Screenshot:** Updates tab showing version information
+![Updates tab showing version information](img/settings-updates.jpg)
 
 ### Current BBS Version
 
@@ -389,8 +381,6 @@ If an update is available:
    - Restart PHP-FPM
 5. Refresh page to see new version
 
-> **Screenshot:** Upgrade button and confirmation dialog
-
 **Important**:
 - Backup BBS before upgrading (automatic daily backups via `bin/bbs-backup`)
 - Review release notes for breaking changes
@@ -416,8 +406,6 @@ Displays:
 - Click **Update Agent** button
 - Monitor job in Queue
 
-> **Screenshot:** Agent version table with Update All Agents button
-
 See [[Updating-BBS]] for detailed update procedures.
 
 ---
@@ -425,8 +413,6 @@ See [[Updating-BBS]] for detailed update procedures.
 ## Borg Versions Tab
 
 Manage Borg binary versions across all agents.
-
-> **Screenshot:** Borg Versions tab
 
 ### Available Borg Versions
 
@@ -489,8 +475,6 @@ Agents install Borg using one of two methods:
 - Set preferred method in agent configuration
 - Agents automatically fall back to pip if binary fails
 
-> **Screenshot:** Borg version list with target version highlighted
-
 ---
 
 ## Remote Storage Tab
@@ -532,7 +516,7 @@ See [[Remote Storage]] for full setup guide, provider-specific instructions, and
 
 Configure global S3-compatible storage for offsite repository sync.
 
-> **Screenshot:** Offsite Storage tab with S3 configuration form
+![Offsite Storage tab with S3 configuration form](img/storage.jpg)
 
 ### S3 Configuration
 
@@ -562,8 +546,6 @@ Verify S3 credentials before saving:
 - **Access Denied**: Invalid credentials or insufficient bucket permissions
 - **NoSuchBucket**: Bucket doesn't exist or wrong region
 - **Connection Refused**: Incorrect endpoint or firewall blocking
-
-> **Screenshot:** Test Connection button and success message
 
 ### Sync Server Backups to S3
 

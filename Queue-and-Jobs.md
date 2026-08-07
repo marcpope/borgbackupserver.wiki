@@ -12,7 +12,7 @@ The Queue page displays:
 - **Recently Completed**: Last 25 finished jobs
 - **Auto-Refresh**: Updates every 10 seconds automatically
 
-> **Screenshot:** Queue page showing stats cards, in-progress jobs, and recent jobs
+![Queue page showing stats cards, in-progress jobs, and recent jobs](img/queue.jpg)
 
 ## Summary Statistics
 
@@ -37,8 +37,6 @@ Four stat cards provide at-a-glance status:
 - Average job execution time (in minutes) for the last 50 jobs
 - Helps identify performance trends
 - Excludes queued time, only measures active execution
-
-> **Screenshot:** Stat cards showing sample values
 
 ## Job States
 
@@ -66,8 +64,6 @@ For each running job:
 - **Started**: How long ago the job started
 - **Progress Bar**: Visual percentage complete (for backup/restore jobs)
 - **Current Action**: What the job is doing right now (e.g., "Creating archive", "Pruning old archives")
-
-> **Screenshot:** In Progress section with multiple running jobs and progress bars
 
 ### Progress Details
 
@@ -108,8 +104,6 @@ Displays the 25 most recently finished jobs (completed, failed, or cancelled).
 | **Duration** | How long the job took to execute |
 | **Actions** | Quick action buttons (Retry, View Details) |
 
-> **Screenshot:** Recently Completed table with various job types and statuses
-
 ### Status Badges
 
 - **Completed**: Green badge, checkmark icon
@@ -145,7 +139,7 @@ Click any job ID to view the full job detail page at `/queue/{id}`.
 - Created, started, and completed timestamps
 - Total duration
 
-> **Screenshot:** Job detail header showing metadata
+![Job detail header showing metadata](img/job-detail.jpg)
 
 #### 2. Progress and Status
 - Current state (queued, running, completed, failed)
@@ -172,8 +166,6 @@ Displays the configuration used for this job:
 - Destination directory
 - Files/directories to restore
 
-> **Screenshot:** Job options section showing backup configuration
-
 #### 4. Output Log
 Real-time output from the borg/agent command:
 
@@ -182,16 +174,12 @@ Real-time output from the borg/agent command:
 - Updates live while job is running
 - Shows verbose borg output for troubleshooting
 
-> **Screenshot:** Output log showing borg create verbose output
-
 #### 5. Error Log (if failed)
 For failed jobs, a dedicated error section shows:
 - Error message from borg or agent
 - Exit code
 - Stack trace (if applicable)
 - Suggested solutions based on error type
-
-> **Screenshot:** Error log section highlighting failure reason
 
 #### 6. Job Actions
 Available actions depend on job state:
@@ -202,8 +190,6 @@ Available actions depend on job state:
 | **Retry** | failed | Creates a new job with same configuration |
 | **View Archive** | completed (backup jobs) | Go to archive detail page |
 | **Download Log** | any | Download full job output as .txt file |
-
-> **Screenshot:** Job action buttons at bottom of detail page
 
 ## Job Types Explained
 
@@ -392,8 +378,6 @@ Cancel a job that is queued, sent, or running:
 - Partial progress is discarded
 - Lock files are cleaned up automatically
 
-> **Screenshot:** Cancel button and confirmation dialog
-
 ### Retrying a Failed Job
 
 Re-run a failed job with the same configuration:
@@ -408,8 +392,6 @@ Re-run a failed job with the same configuration:
 - Review error log to understand why it failed
 - Multiple retries are allowed
 
-> **Screenshot:** Retry button on failed job detail
-
 ## Max Concurrent Jobs
 
 BBS limits how many jobs can run simultaneously to prevent overloading the system.
@@ -420,7 +402,7 @@ BBS limits how many jobs can run simultaneously to prevent overloading the syste
 2. Set **Max Concurrent Jobs** (default: 4)
 3. Save
 
-> **Screenshot:** Settings → General → Max Concurrent Jobs field
+![Settings → General → Max Concurrent Jobs field](img/settings-general.jpg)
 
 ### How It Works
 
@@ -456,8 +438,6 @@ The Queue page automatically refreshes every 10 seconds to show:
 - Click the "Pause Auto-Refresh" toggle in the top-right
 - Useful when analyzing job details or logs
 
-> **Screenshot:** Auto-refresh toggle in queue page header
-
 ## Filtering and Searching
 
 ### Filter by Status
@@ -473,8 +453,6 @@ Use the search box to filter jobs by client name:
 - Type client name
 - Job list updates in real-time
 - Search is case-insensitive
-
-> **Screenshot:** Search box filtering jobs by client name
 
 ### Filter by Job Type
 
@@ -624,7 +602,7 @@ Many jobs stuck in `queued` state:
 ## Related Documentation
 
 - [[Backup-Plans]] — Configuring scheduled backups
-- [[Restore]] — Restoring files and databases
+- [[Restoring Files|Restore]] — Restoring files and databases
 - [[Notifications]] — Email alerts for job failures
 - [[Plugins]] — Understanding plugin job types
 - [[Troubleshooting]] — Resolving common job errors

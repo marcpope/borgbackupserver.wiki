@@ -2,6 +2,8 @@
 
 A repository is a BorgBackup storage location that holds deduplicated, compressed backup archives. Each repository belongs to a specific client and contains one or more backup archives (recovery points).
 
+![A repository detail page](img/repository-detail.jpg)
+
 Repositories can be stored in two locations:
 - **Local**: On the BBS server's filesystem (default)
 - **Remote SSH**: On a remote SSH host like rsync.net, BorgBase, or Hetzner Storage Box (see [[Remote Storage]])

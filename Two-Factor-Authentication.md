@@ -31,7 +31,7 @@ BBS uses the TOTP (Time-based One-Time Password) standard, compatible with:
 3. Click the **Two-Factor Authentication** tab
 4. Click **Enable 2FA** button
 
-> **Screenshot:** Profile page showing 2FA tab with Enable button
+![Profile page showing 2FA tab with Enable button](img/twofa.jpg)
 
 ### Scanning the QR Code
 
@@ -40,8 +40,6 @@ BBS uses the TOTP (Time-based One-Time Password) standard, compatible with:
 3. Tap **Add Account** or **Scan QR Code**
 4. Point your phone camera at the QR code
 5. Account is added to your authenticator app with name: **BBS - {your_username}**
-
-> **Screenshot:** 2FA setup page showing QR code
 
 **Alternative: Manual Entry**
 
@@ -62,8 +60,6 @@ If you cannot scan the QR code:
 2. Enter the current 6-digit code in the **Verification Code** field
 3. Click **Verify and Enable**
 4. If correct, 2FA is enabled and recovery codes are displayed
-
-> **Screenshot:** 2FA verification code entry field
 
 **If verification fails**:
 - Wait for the code to refresh (codes expire every 30 seconds)
@@ -95,8 +91,6 @@ RECOVERY CODES (Save these in a safe place)
 - If you lose access to your authenticator app, these codes are the only way to log in
 - Without recovery codes, you will be locked out and require admin intervention
 
-> **Screenshot:** Recovery codes display with copy and download buttons
-
 **Saving Options**:
 - **Copy to Clipboard**: Copy codes to paste into password manager
 - **Download as Text**: Download codes as a .txt file
@@ -107,8 +101,6 @@ RECOVERY CODES (Save these in a safe place)
 Once verified, you see a confirmation message:
 
 "Two-factor authentication is now enabled on your account. You will be prompted for a 6-digit code each time you log in."
-
-> **Screenshot:** 2FA enabled confirmation message
 
 ---
 
@@ -126,8 +118,6 @@ When 2FA is enabled, the login process has an extra step:
 6. Enter the current 6-digit code
 7. Click **Verify**
 8. If correct, you are logged in
-
-> **Screenshot:** 2FA code prompt after password entry
 
 **Code Requirements**:
 - 6 digits
@@ -155,8 +145,6 @@ If you lose access to your authenticator app (lost phone, app deleted, etc.), us
 4. Click **Verify**
 5. You are logged in
 
-> **Screenshot:** Recovery code entry option on 2FA prompt
-
 **After Using a Recovery Code**:
 - The recovery code is **immediately invalidated** (cannot be reused)
 - You have 9 codes remaining (or fewer if already used)
@@ -174,8 +162,6 @@ If you lose access to your authenticator app (lost phone, app deleted, etc.), us
    - Date 2FA was enabled
    - Number of remaining recovery codes
 
-> **Screenshot:** Profile 2FA tab showing enabled status
-
 ### Regenerating Recovery Codes
 
 If you've used several recovery codes or lost the original list:
@@ -186,8 +172,6 @@ If you've used several recovery codes or lost the original list:
 4. **All old recovery codes are invalidated**
 5. New set of 10 recovery codes is displayed
 6. Save the new codes securely
-
-> **Screenshot:** Regenerate recovery codes button and confirmation
 
 **When to Regenerate**:
 - Lost the original recovery codes
@@ -204,8 +188,6 @@ To turn off 2FA on your account:
 3. Enter your **current password** (required for security)
 4. Confirm disabling
 5. 2FA is disabled, recovery codes are deleted
-
-> **Screenshot:** Disable 2FA button with password confirmation
 
 **Important**:
 - Requires password confirmation (prevents unauthorized disabling)
@@ -224,8 +206,6 @@ Admins can require all users to enable 2FA.
 1. Navigate to **Settings** → **General** tab
 2. Check **Force Two-Factor Authentication**
 3. Click **Save**
-
-> **Screenshot:** Settings → General tab with Force 2FA checkbox
 
 **Behavior When Enabled**:
 - All users must enable 2FA on next login
@@ -248,8 +228,6 @@ Admins can require all users to enable 2FA.
 3. QR code is displayed for scanning
 4. User follows normal 2FA setup process
 5. After verifying and saving recovery codes, user can access BBS
-
-> **Screenshot:** Forced 2FA setup page
 
 **Subsequent Logins**:
 - Normal 2FA login process (password + 6-digit code)

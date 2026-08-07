@@ -2,6 +2,8 @@
 
 BBS provides a comprehensive notification system to alert you of backup events, failures, and system issues. Notifications appear in the web interface and can be sent via push notifications (Discord, Slack, Telegram, Pushover, and 100+ other services) and/or email.
 
+![Notification services](img/notifications.jpg)
+
 ## Event Types
 
 BBS monitors your backup infrastructure and generates notifications for 12 event types, organized into 6 categories:

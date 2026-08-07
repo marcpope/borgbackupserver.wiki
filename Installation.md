@@ -2,7 +2,7 @@
 
 BBS can be installed two ways:
 
-- **[[Standard Installation|Installation#standard-installation]]** — directly on an Ubuntu Server with the automated installer
+- **[[Installation#step-1-download-and-run-the-installer|Standard Installation]]** — directly on an Ubuntu Server with the automated installer
 - **[[Docker Installation]]** — single container with everything included, no OS dependencies
 
 Both methods support local and [[Remote Storage|Remote Storage]] (SSH) repository storage.

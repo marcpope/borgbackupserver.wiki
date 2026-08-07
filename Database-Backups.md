@@ -18,7 +18,7 @@ Database backup plugins work by:
 2. Click the **Plugins** tab
 3. Toggle **MySQL Backup** to enabled
 
-> **Screenshot:** Plugins tab showing MySQL Backup plugin toggle switch
+![Plugins tab showing MySQL Backup plugin toggle switch](img/client-plugins.jpg)
 
 ### Creating a MySQL Plugin Configuration
 
@@ -32,8 +32,6 @@ Database backup plugins work by:
    - **Databases**: Comma-separated database names, or "all" for all databases
    - **Dump Directory**: Local path where dumps will be stored (e.g., /var/backups/mysql)
 3. Click **Save Configuration**
-
-> **Screenshot:** MySQL plugin configuration form with all fields filled in
 
 ### Configuration Fields Explained
 
@@ -53,8 +51,6 @@ Database backup plugins work by:
 3. In the **Plugins** section, select your MySQL configuration from the dropdown
 4. Ensure the backup plan includes the dump directory in its directory list
 5. Save the backup plan
-
-> **Screenshot:** Backup plan editor showing plugin configuration dropdown
 
 ### How MySQL Backups Work
 
@@ -84,8 +80,6 @@ When a backup job runs with a MySQL plugin attached:
    - **Rename Databases** (optional): Rename databases during restore (e.g., `prod_db` → `restored_db`)
 5. Click **Restore**
 
-> **Screenshot:** MySQL restore dialog with database selection and target credentials
-
 The restore process:
 - Extracts the requested SQL dump files from the Borg archive
 - **Safety backup (Replace mode):** Before overwriting, the current database is dumped to `dump_dir/dbname_pre_restore.sql.gz` so you can recover if the restore goes wrong
@@ -101,8 +95,6 @@ The restore process:
 2. Click the **Plugins** tab
 3. Toggle **PostgreSQL Backup** to enabled
 
-> **Screenshot:** Plugins tab showing PostgreSQL Backup plugin toggle switch
-
 ### Creating a PostgreSQL Plugin Configuration
 
 1. On the Plugins tab, click **Add Configuration** under PostgreSQL Backup
@@ -115,8 +107,6 @@ The restore process:
    - **Databases**: Comma-separated database names, or "all" for all databases
    - **Dump Directory**: Local path where dumps will be stored (e.g., /var/backups/postgresql)
 3. Click **Save Configuration**
-
-> **Screenshot:** PostgreSQL plugin configuration form
 
 ### Configuration Fields Explained
 
@@ -164,8 +154,6 @@ When a backup job runs with a PostgreSQL plugin attached:
    - **Password**: Target password
    - **Rename Databases** (optional): Rename during restore
 5. Click **Restore**
-
-> **Screenshot:** PostgreSQL restore dialog
 
 The restore process:
 - Extracts the requested dump files from the archive
@@ -303,8 +291,6 @@ Before running your first backup, test your database plugin configuration:
 5. Review the test results:
    - **Success**: Plugin is configured correctly, dumps were created
    - **Failure**: Check the error log for connection issues, permission problems, or incorrect credentials
-
-> **Screenshot:** Plugin configuration card with Test button highlighted
 
 Common test failure reasons:
 - **Connection refused**: Database server not reachable, firewall blocking connection

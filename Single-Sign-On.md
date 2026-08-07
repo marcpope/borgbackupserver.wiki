@@ -2,6 +2,8 @@
 
 BBS supports Single Sign-On via OpenID Connect (OIDC), allowing users to authenticate with an external identity provider instead of a local username and password.
 
+![OIDC single sign-on settings](img/settings-auth.jpg)
+
 ## Supported Providers
 
 Any OIDC-compliant identity provider works, including:

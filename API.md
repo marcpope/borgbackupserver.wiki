@@ -2,6 +2,8 @@
 
 BBS provides a REST API for automated provisioning of clients, repositories, and backup plans. This enables infrastructure-as-code workflows with tools like Ansible, Terraform, or CI pipelines.
 
+![API tokens and endpoint reference](img/settings-api.jpg)
+
 ## Authentication
 
 All API requests require a Bearer token in the `Authorization` header:

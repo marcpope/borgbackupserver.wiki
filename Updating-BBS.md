@@ -26,7 +26,7 @@ BBS automatically checks for updates daily, or you can manually check:
    - **Available Version**: Latest release on GitHub
    - **Status**: Up to date or Update Available
 
-> **Screenshot:** Settings → Updates tab showing version comparison
+![Settings → Updates tab showing version comparison](img/settings-updates.jpg)
 
 **Update Check Details**:
 - Queries: `https://api.github.com/repos/marcpope/borgbackupserver/releases/latest`
@@ -42,8 +42,6 @@ If an update is available:
 3. BBS executes `/var/www/bbs/bin/bbs-update` in the background
 4. Update progress is shown
 5. Page automatically refreshes when complete
-
-> **Screenshot:** Upgrade button and confirmation dialog
 
 **What Happens During Update**:
 1. Git fetch from remote repository
@@ -147,8 +145,6 @@ Navigate to **Settings** → **Updates** tab:
 
 **Out of Date Counter**: Shows number of agents not running current version
 
-> **Screenshot:** Agent version distribution table
-
 ### Updating a Single Agent
 
 1. Navigate to client detail page
@@ -156,8 +152,6 @@ Navigate to **Settings** → **Updates** tab:
 3. Confirm the update
 4. BBS queues an `update_agent` job
 5. Monitor progress in **Queue** → Job detail
-
-> **Screenshot:** Client detail page with Update Agent button
 
 **Update Process**:
 1. Agent receives `update_agent` job
@@ -179,8 +173,6 @@ To update all agents at once:
 3. Confirm bulk update
 4. BBS queues `update_agent` jobs for all online agents
 5. Monitor progress in **Queue**
-
-> **Screenshot:** Update All Agents button
 
 **Considerations**:
 - Only online agents are updated (offline agents update on next connection)
@@ -210,8 +202,6 @@ BBS can fetch the latest Borg releases from GitHub:
 3. BBS queries `borgbackup/borg` GitHub Releases API
 4. New versions are added to the available versions list
 
-> **Screenshot:** Borg Versions tab with Sync button
-
 **Frequency**: Manual (run when you want to make a new Borg version available)
 
 **Available Versions Table**:
@@ -232,8 +222,6 @@ Choose which Borg version agents should use:
 4. New agents will install this version automatically
 5. Existing agents can be updated to this version
 
-> **Screenshot:** Borg version list with target version highlighted
-
 **Recommendation**: Use the latest stable Borg version unless there's a compatibility issue
 
 ### Updating Borg on a Single Agent
@@ -243,8 +231,6 @@ Choose which Borg version agents should use:
 3. Confirm update
 4. BBS queues an `update_borg` job
 5. Monitor progress in Queue
-
-> **Screenshot:** Client detail page with Update Borg button
 
 **Update Process**:
 1. Agent receives `update_borg` job with target version
@@ -268,8 +254,6 @@ Choose which Borg version agents should use:
 4. Confirm bulk update
 5. BBS queues `update_borg` jobs for all agents
 6. Monitor progress in Queue
-
-> **Screenshot:** Update Borg on All Agents button
 
 **Important**:
 - All agents will be updated to the target version

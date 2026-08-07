@@ -2,6 +2,8 @@
 
 BBS supports multiple storage locations, allowing you to spread repositories across different disks, mount points, or network storage. Each repository can be assigned to a specific storage location when it is created.
 
+![Storage locations overview](img/storage.jpg)
+
 ## Overview
 
 By default, BBS stores all local repositories in a single directory (typically `/var/bbs/home`). With multiple storage locations, you can:

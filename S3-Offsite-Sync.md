@@ -68,7 +68,7 @@ Use one set of S3 credentials for all clients and backup plans.
 4. Save settings
 5. Enable S3 sync on individual backup plans (no additional config needed)
 
-> **Screenshot:** Settings → Offsite Storage tab with S3 configuration form
+![Settings → Offsite Storage tab with S3 configuration form](img/storage.jpg)
 
 ### Method B: Named S3 Plugin Configs (Recommended for Multi-Tenant)
 
@@ -83,8 +83,6 @@ Create per-client S3 configurations with different credentials or buckets.
 4. Fill in S3 settings specific to this client
 5. Save configuration
 6. Attach configuration to backup plans
-
-> **Screenshot:** S3 plugin configuration form on Plugins tab
 
 ### Method C: Inline Per-Plan S3 Config
 
@@ -213,8 +211,6 @@ Create an S3 access key with appropriate permissions:
 4. Verify success message
 5. Click **Save**
 
-> **Screenshot:** S3 settings page with Test Connection button highlighted
-
 ### Step 4: Enable S3 Sync on Backup Plans
 
 1. Edit a backup plan
@@ -223,7 +219,7 @@ Create an S3 access key with appropriate permissions:
 4. Select **Use global S3 settings**
 5. Save plan
 
-> **Screenshot:** Backup plan editor showing S3 sync enable checkbox
+![Backup plan editor showing S3 sync enable checkbox](img/repository-detail.jpg)
 
 ## Server Backup Sync
 
@@ -426,7 +422,7 @@ Complete workflow to recover from total server loss:
 2. Look for job type `s3_sync`
 3. Click on a job to view details
 
-> **Screenshot:** Queue page showing s3_sync job
+![Queue page showing s3_sync job](img/queue.jpg)
 
 ### Job Details
 
@@ -436,8 +432,6 @@ The s3_sync job detail page shows:
 - **Duration**: elapsed time
 - **Bandwidth**: current transfer speed
 - **Error Log**: rclone output, error messages
-
-> **Screenshot:** s3_sync job detail page with progress bar
 
 ### Common Status Messages
 

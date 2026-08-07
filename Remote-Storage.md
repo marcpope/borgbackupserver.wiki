@@ -2,6 +2,8 @@
 
 BBS supports creating borg repositories on remote SSH hosts like **rsync.net**, **BorgBase**, **Hetzner Storage Box**, and any SSH-accessible server with borg installed. Agents back up directly to the remote host at native speed — no backup data flows through the BBS server. After each backup completes, catalog metadata is streamed back to BBS so that the file browser and search remain fully functional for restores.
 
+![Storage locations, including a remote SSH host](img/storage.jpg)
+
 ## Overview
 
 **What It Does**:

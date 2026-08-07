@@ -11,7 +11,7 @@ To access the restore interface:
 
 The restore interface displays all available recovery points (backup archives) for the client's repositories.
 
-> **Screenshot:** Restore tab showing list of backup archives
+![Restore tab showing list of backup archives](img/client-restore.jpg)
 
 ## Browsing Archives
 
@@ -32,8 +32,6 @@ To browse the files in an archive:
 
 1. Click on the archive name or **Browse Files** button
 2. The file catalog browser opens
-
-> **Screenshot:** File browser showing directory tree with lazy-loading folders
 
 The file browser provides:
 
@@ -230,7 +228,7 @@ Restore jobs show:
 
 ### Restore Job Stuck in "Queued"
 - **Cause**: Agent is offline or not polling
-- **Solution**: Check agent connectivity (see [[Agent-Setup#troubleshooting-agent-connectivity]])
+- **Solution**: Check agent connectivity (see [[Linux Agent Setup|Agent Setup]])
 
 ### Restore Job Failed
 Common causes and solutions:

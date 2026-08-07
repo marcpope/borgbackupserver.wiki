@@ -192,8 +192,6 @@ borg create \
    - Expose repository credentials to script (advanced; off by default)
 5. Click **Save**
 
-> **Screenshot:** Shell Hook plugin configuration form
-
 ### Important Notes for Shell Hooks
 
 - Scripts must be executable (`chmod +x script.sh`)
@@ -250,7 +248,7 @@ Plugins must be enabled on a per-client basis before they can be used:
 3. Toggle the desired plugins to **Enabled**
 4. Only enabled plugins can have configurations created
 
-> **Screenshot:** Plugins tab showing plugin enable/disable toggles
+![Plugins tab showing plugin enable/disable toggles](img/client-plugins.jpg)
 
 ## Named Configurations
 
@@ -271,8 +269,6 @@ Named configurations are reusable plugin settings that can be shared across mult
 4. Fill in the configuration form
 5. Give it a descriptive name
 6. Save
-
-> **Screenshot:** Plugin configuration list showing multiple named configs
 
 ### Editing and Deleting Configurations
 
@@ -300,8 +296,6 @@ Plugins are activated by attaching their configurations to backup plans:
    - **Shell Hook**: Choose a shell hook config (if enabled)
    - **S3 Sync**: Choose an S3 config (if enabled)
 5. Save the backup plan
-
-> **Screenshot:** Backup plan editor showing plugin configuration dropdowns
 
 ### Multiple Plugins on One Plan
 
@@ -334,8 +328,6 @@ Before running a production backup, test your plugin configurations:
 5. Review results:
    - **Success**: Plugin executed correctly
    - **Failure**: Check error log for issues
-
-> **Screenshot:** Plugin configuration card with Test button
 
 ### What Testing Does
 

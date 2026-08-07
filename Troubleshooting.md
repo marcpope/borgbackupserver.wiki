@@ -111,7 +111,7 @@ Common issues, error messages, and solutions for BBS server and agent problems.
 2. Scroll to **Error Output** section
 3. Review error message
 
-> **Screenshot:** Job detail page showing error output
+![Job detail page showing error output](img/job-detail.jpg)
 
 **Common Error Messages:**
 

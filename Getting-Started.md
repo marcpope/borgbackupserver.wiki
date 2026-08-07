@@ -14,11 +14,11 @@ https://backups.example.com
 
 Log in with the administrator credentials you created during setup.
 
-> **Screenshot:** BBS login page with email and password fields
+![BBS login page with email and password fields](img/login.jpg)
 
 After logging in, you'll see the dashboard.
 
-> **Screenshot:** Dashboard showing no clients or backups yet
+![The BBS dashboard](img/dashboard.jpg)
 
 ## Step 2: Add Your First Client
 
@@ -27,18 +27,16 @@ Clients represent the machines you want to back up (servers, workstations, etc.)
 1. Click **Clients** in the top navigation menu
 2. Click the **Add Client** button
 
-> **Screenshot:** Clients page with "Add Client" button highlighted
+![Clients page with "Add Client" button highlighted](img/clients-list.jpg)
 
 3. In the "Add Client" modal, enter:
    - **Client Name:** A descriptive name (e.g., "Web Server 01", "Database Server", "John's Laptop")
 
-> **Screenshot:** Add Client modal with name field
+![Add Client modal with name field](img/add-client.jpg)
 
 4. Click **Create Client**
 
 The client is created and you'll see a one-time API key displayed.
-
-> **Screenshot:** API key display modal showing the key and copy button
 
 **Important:** Copy this API key now. It's shown only once and is required to install the agent.
 
@@ -72,11 +70,9 @@ Replace:
 
 Back in the BBS web interface, go to **Clients**. You should see your client listed with a green "Online" status indicator.
 
-> **Screenshot:** Client list showing newly registered client with green online status
-
 Click on the client name to view its detail page.
 
-> **Screenshot:** Client detail page showing Overview tab with system information
+![Client detail page showing Overview tab with system information](img/client-overview.jpg)
 
 The Overview tab shows system information reported by the agent (hostname, OS, IP address, disk usage, etc.).
 
@@ -85,7 +81,7 @@ The Overview tab shows system information reported by the agent (hostname, OS, I
 - Verify the client can reach the BBS server: `curl https://backups.example.com`
 - Check firewall rules on both the client and server
 
-See [[Agent Setup]] for detailed agent installation instructions and troubleshooting.
+See [[Linux Agent Setup|Agent Setup]] for detailed agent installation instructions and troubleshooting.
 
 ## Step 4: Create a Repository
 
@@ -94,7 +90,7 @@ Repositories are BorgBackup storage locations on the BBS server. Each client typ
 1. On the client detail page, click the **Repositories** tab
 2. Click **Create Repository**
 
-> **Screenshot:** Repositories tab with "Create Repository" button
+![Repositories tab with "Create Repository" button](img/client-repos.jpg)
 
 3. In the "Create Repository" modal, enter:
    - **Repository Name:** A descriptive name (e.g., "main", "daily-backups", "system")
@@ -104,15 +100,13 @@ Repositories are BorgBackup storage locations on the BBS server. Each client typ
      - **None:** No encryption (not recommended unless already encrypting at disk level)
    - **Passphrase:** If using encryption, enter a strong passphrase (store this securely!)
 
-> **Screenshot:** Create Repository modal with name, encryption, and passphrase fields
+![Create Repository modal with name, encryption, and passphrase fields](img/create-repository.jpg)
 
 4. Click **Create Repository**
 
 BBS creates the repository and initializes it via the agent. This takes 5-15 seconds.
 
 When complete, the repository appears in the Repositories tab.
-
-> **Screenshot:** Repositories tab showing newly created repository with status "Ready"
 
 **Important:** If you chose encryption, **save your passphrase securely**. Without it, your backups are unrecoverable. Consider using a password manager or printing and storing it in a safe.
 
@@ -125,7 +119,7 @@ Backup plans define what to back up, when to back up, and how long to retain bac
 1. On the client detail page, click the **Schedules** tab
 2. Click **Create Backup Plan**
 
-> **Screenshot:** Schedules tab with "Create Backup Plan" button
+![Schedules tab with "Create Backup Plan" button](img/client-plans.jpg)
 
 3. In the "Create Backup Plan" form, configure:
 
@@ -154,13 +148,11 @@ Backup plans define what to back up, when to back up, and how long to retain bac
 
    Example retention: `7 daily, 4 weekly, 6 monthly` = ~6 months of history
 
-> **Screenshot:** Create Backup Plan form showing all fields filled out
+![Create Backup Plan form showing all fields filled out](img/create-plan.jpg)
 
 4. Click **Create Plan**
 
 The backup plan is created and appears in the Schedules tab.
-
-> **Screenshot:** Schedules tab showing newly created backup plan with next scheduled run time
 
 See [[Backup Plans]] for advanced options (compression, pre/post hooks, plugins, etc.).
 
@@ -171,13 +163,11 @@ Backup plans run automatically at their scheduled time. To test immediately:
 1. In the Schedules tab, find your backup plan
 2. Click the **Run Now** button
 
-> **Screenshot:** Backup plan row with "Run Now" button highlighted
-
 A backup job is queued and sent to the agent.
 
 3. Click **Queue** in the top navigation to monitor progress
 
-> **Screenshot:** Queue page showing backup job in "Running" status with progress bar
+![Queue page showing backup job in "Running" status with progress bar](img/queue.jpg)
 
 You'll see:
 - Job status (Queued → Sent → Running → Completed)
@@ -188,7 +178,7 @@ You'll see:
 
 When the backup completes, the status changes to "Completed" (green).
 
-> **Screenshot:** Queue page showing completed backup job with green status and statistics
+![Queue page showing completed backup job with green status and statistics](img/job-detail.jpg)
 
 **Troubleshooting:**
 - If the job stays in "Queued" status, check that the agent is online (Clients page)
@@ -205,7 +195,7 @@ After the first backup completes:
 2. Click the **Repositories** tab
 3. Click on your repository name
 
-> **Screenshot:** Repository detail page showing list of backup archives
+![Repository detail page showing list of backup archives](img/repository-detail.jpg)
 
 You'll see a list of backup archives (one per backup run), showing:
 - Archive name (timestamp-based)
@@ -216,8 +206,6 @@ You'll see a list of backup archives (one per backup run), showing:
 - Deduplicated size
 
 4. Click on an archive to browse its contents
-
-> **Screenshot:** Archive browser showing directory tree with file list
 
 You can browse the full directory structure and restore individual files. See [[Restoring Files]] for details.
 
@@ -276,7 +264,7 @@ If you run into issues:
 ## Additional Documentation
 
 - [[Managing Clients]] - Detailed client management
-- [[Agent Setup]] - Advanced agent configuration
+- [[Linux Agent Setup|Agent Setup]] - Advanced agent configuration
 - [[Repositories]] - Repository management and best practices
 - [[Backup Plans]] - Advanced backup plan options
 - [[Restoring Files]] - File restoration walkthrough

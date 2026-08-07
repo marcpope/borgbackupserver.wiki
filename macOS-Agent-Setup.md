@@ -293,4 +293,4 @@ If you're seeing every log line printed twice, this was fixed in agent version 2
 
 ---
 
-**See also:** [[Agent Setup]] (Linux) | [[Managing Clients]] | [[Backup Plans]]
+**See also:** [[Linux Agent Setup|Agent Setup]] (Linux) | [[Managing Clients]] | [[Backup Plans]]
