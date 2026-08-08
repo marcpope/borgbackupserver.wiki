@@ -147,6 +147,9 @@ Machines being backed up (clients) need **network access** to the BBS server on 
 | **Linux** | Python 3.6+, root/sudo access | [[Linux Agent Setup]] |
 | **macOS** | Python 3 (included with macOS), Full Disk Access | [[macOS Agent Setup]] |
 | **Windows** | Windows 10/11 64-bit, Administrator access | [[Windows Agent Setup]] |
+| **FreeBSD** | Python 3.6+, root access | [[Linux Agent Setup]] |
+
+Supported Linux distributions: **Ubuntu / Debian** family (including Pop!_OS, Linux Mint), **RHEL / CentOS / Rocky / AlmaLinux**, **Fedora**, **openSUSE**, the **Arch** family (Arch, Manjaro, EndeavourOS, CachyOS), **NixOS**, and Enigma2-based embedded receivers. On NixOS, BorgBackup is managed through nixpkgs — see the NixOS note in [[Linux Agent Setup]].
 
 If using the **Database Backup plugins**, clients also need sufficient disk space for temporary database dumps.
 

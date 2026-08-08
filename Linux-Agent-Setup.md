@@ -28,6 +28,14 @@ Before installing the agent, ensure the client machine meets these requirements:
 - **Network connectivity** to the BBS server (HTTPS, typically port 443)
 - **BorgBackup** will be installed automatically by the agent if not already present
 
+> **NixOS note:** The installer detects NixOS and installs `borgbackup`/`python3` via `nix-env` if they aren't already present. If you prefer a fully declarative setup, add them to your configuration before running the installer:
+>
+> ```nix
+> environment.systemPackages = [ pkgs.borgbackup pkgs.python3 ];
+> ```
+>
+> Because packages on NixOS are managed through nixpkgs, BBS never updates BorgBackup on NixOS clients — borg update jobs are skipped automatically, and borg is updated with your normal Nix workflow (e.g. `nixos-rebuild switch --upgrade`). Everything else (backups, restores, agent self-update) works the same as on other distributions.
+
 ## Installation
 
 ### Step 1: Create a Client in BBS
