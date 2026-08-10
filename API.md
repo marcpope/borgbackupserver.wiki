@@ -12,6 +12,22 @@ All API requests require a Bearer token in the `Authorization` header:
 Authorization: Bearer bbs_tok_...
 ```
 
+### Two kinds of token
+
+BBS issues tokens in two ways, and they behave differently:
+
+| | **Admin tokens** | **Session tokens** |
+|---|---|---|
+| Created by | Settings → API, or `bbs-token create` | `POST /api/v1/auth/login` (password or SSO) |
+| `kind` | `user` | `mobile` |
+| Who can hold one | Admins only | Any user, including non-admins |
+| Sees | Everything | Only the clients that user can access |
+| Can read secrets | Optionally (see below) | **Never** |
+
+Most endpoints accept either. Endpoints that expose *server-wide* configuration — settings, tokens, updates — require an admin regardless of token kind, and return `403` otherwise.
+
+For a session token belonging to a non-admin, every client-scoped endpoint is filtered to the clients that user has been granted. A user with three clients sees three clients, and requesting an id outside that set returns `404`, not a redacted record.
+
 ### Token Capabilities
 
 Tokens default to full admin access except for *secret material* — repository passphrases and S3 credentials. Endpoints that can return secrets accept an opt-in `?include_secrets=1` flag; calling them without the flag returns the same response minus the secret fields. Tokens created without the **Display Secrets** capability get HTTP 403 when they request `?include_secrets=1` — they can still call the endpoint, they just don't get secrets back.
@@ -512,19 +528,93 @@ GET /api/v1/clients/{id}/jobs
 }
 ```
 
-#### Get Job Detail
+#### Get Job Detail (per client)
 ```
 GET /api/v1/clients/{id}/jobs/{job_id}
 ```
 
 Returns full job record including `error_log` and `status_message`.
 
+#### Get Job Detail (by job id) — v2.73.0
+```
+GET /api/v1/jobs/{job_id}
+```
+
+The same job without needing to know which client it belongs to, plus everything the web job page shows. The job's own fields stay at the top level; the extras are sibling keys.
+
+**Response:**
+```json
+{
+  "id": 19644,
+  "task_type": "prune",
+  "status": "completed",
+  "client_name": "web-01",
+  "client_status": "online",
+  "client_last_heartbeat": "2026-08-09 21:02:11",
+  "plan_name": "daily-full",
+  "repository_name": "main-repo",
+  "logs": [
+    { "id": 1, "level": "info", "message": "Auto-prune queued (job #19605)", "created_at": "2026-08-09 13:55:49" }
+  ],
+  "queue": { "active": 1, "max": 4, "position": null },
+  "current_file": null,
+  "prune_stats": {
+    "existing": 214, "kept": 180, "deleted": 34,
+    "keep_rules": { "24h": 24, "7d": 7, "4w": 4, "6m": 6 },
+    "deleted_names": ["..."]
+  }
+}
+```
+
+- `queue.position` is the job's place in line while `queued`, `null` otherwise.
+- `current_file` is only populated while a `backup` is running.
+- `prune_stats` is only populated for `prune` jobs.
+- `client_status` and `client_last_heartbeat` are what let a caller explain *why* a job is stuck — agent offline, agent online but waiting to poll, or queue full.
+
 #### Global Queue
 ```
 GET /api/v1/queue
 ```
 
-Returns all currently queued, sent, and running jobs across all clients.
+Jobs in flight across every client the caller can see, plus recent history and capacity. Since **v2.74.0** the response carries `recent`, `slots` and `stats` alongside the original `queue` and `count`.
+
+**Query parameters:**
+- `recent` — number of finished jobs to include (default 10, max 50)
+
+**Response:**
+```json
+{
+  "queue": [ "...jobs currently queued, sent or running..." ],
+  "count": 2,
+  "recent": [
+    {
+      "id": 19605, "task_type": "prune", "status": "completed",
+      "client_id": 7, "client_name": "web-01",
+      "plan_name": null, "repository_name": "repo-web-01",
+      "duration_seconds": 141, "had_warnings": 0,
+      "queued_at": "...", "started_at": "...", "completed_at": "..."
+    }
+  ],
+  "slots": { "active": 1, "max": 4 },
+  "stats": { "queued": 0, "running": 1, "completed_24h": 118, "failed_24h": 1, "avg_seconds_24h": 297 }
+}
+```
+
+`slots` is server-wide capacity (the `max_queue` setting). `stats` is scoped to the caller's own clients. `had_warnings` distinguishes a clean success from "completed with warnings".
+
+#### Cancel a Queued Job — v2.73.0
+```
+POST /api/v1/queue/{id}/cancel
+```
+
+Mirrors the web queue's cancel, including the automatic break-lock cleanup when a running borg job is interrupted. Requires the **trigger_backup** permission on the job's client.
+
+#### Retry a Failed Job — v2.73.0
+```
+POST /api/v1/queue/{id}/retry
+```
+
+Re-queues a failed job. Requires the **trigger_backup** permission on the job's client.
 
 ---
 
@@ -927,6 +1017,693 @@ Flat aggregated view of every backup plan + its schedule + most recent status ac
 
 `schedule_enabled` is `null` if the plan has no schedule row (a "manual" plan that's never triggered automatically).
 
+#### Day View — v2.74.0
+```
+GET /api/v1/schedules/day
+```
+
+Concrete backup *occurrences* for one day across the whole server — what already ran and what is still coming — rather than the schedule rules `GET /api/v1/schedules` returns. Built for a calendar-style view.
+
+**Query parameters:**
+- `date` — `YYYY-MM-DD`, interpreted in the caller's timezone (default: today)
+- `client_id` — restrict occurrences to one client
+
+**Response:**
+```json
+{
+  "date": "2026-08-09",
+  "timezone": "America/New_York",
+  "time_format": "24h",
+  "is_today": true,
+  "now_minute": 1063,
+  "days": [
+    { "date": "2026-08-03", "weekday": "Mon", "count": 47, "is_today": false }
+  ],
+  "clients": [ { "id": 3, "name": "web-01" } ],
+  "occurrences": [
+    {
+      "key": "101@2026-08-09T02:00",
+      "plan_id": 101,
+      "plan_name": "System nightly",
+      "client_id": 3,
+      "client_name": "web-01",
+      "repository_name": "daily",
+      "frequency": "daily",
+      "minute_of_day": 120,
+      "time_label": "02:00",
+      "scheduled_at": "2026-08-09 06:00:00",
+      "estimated_duration_seconds": 900,
+      "duration_estimated": true,
+      "state": "completed",
+      "had_warnings": 0,
+      "job_id": 9101,
+      "started_at": "2026-08-09 06:00:11",
+      "completed_at": "2026-08-09 06:19:41",
+      "duration_seconds": 1170
+    }
+  ],
+  "interval_schedules": [
+    { "plan_id": 140, "plan_name": "Docs", "client_id": 3, "client_name": "web-01", "frequency": "hourly" }
+  ]
+}
+```
+
+**Everything positional is pre-resolved into the caller's timezone**, so a client never has to do timezone arithmetic:
+
+- `minute_of_day` — 0–1439 in `timezone`. Group by `minute_of_day / 60` to build an hour scale; don't derive the hour from a timestamp.
+- `time_label` — already formatted for the caller's 12h/24h preference.
+- `now_minute` — minutes since midnight, or `null` when `date` isn't today. Draws the "now" line.
+- `scheduled_at` — naive UTC, like every other datetime in this API. Use it for ordering, never for the hour.
+
+An occurrence is placed on the day the **viewer** sees it. A schedule declared in another timezone can therefore land on the previous or next day: a 03:15 UTC Wednesday schedule appears on Tuesday at 23:15 for a viewer in `America/New_York`, with `scheduled_at` still the true UTC instant.
+
+`state` is the single field a row renders from:
+
+| `state` | Meaning |
+|---|---|
+| `queued`, `running` | A job for this occurrence is in the queue now |
+| `completed`, `failed`, `cancelled` | It ran; `job_id` links to the job detail |
+| `upcoming` | Scheduled later than now, or on a future day |
+| `missed` | Its time has passed and no job was ever created |
+
+`days` covers the Monday–Sunday week containing `date` with per-day counts, and `clients` lists every client that has a schedule. Neither is narrowed by `client_id`, so a filter UI doesn't shift underneath the user. `interval_schedules` holds `10min`/`15min`/`30min`/`hourly` plans, which are too dense to place on a day list. Monthly plans appear only on the day they fall.
+
+> **Note:** changing a user's profile timezone only changes how times are *displayed*. It never moves a schedule — a 02:00 New York backup keeps running at 02:00 New York and simply shows as 15:00 to a viewer in Tokyo.
+
+---
+
+### Monitoring
+
+#### Metrics Snapshot
+```
+GET /api/v1/metrics
+```
+
+A single machine-readable snapshot for health checks, dashboards and time-series tools. Timestamps are returned both as datetime strings and unix epochs so a collector can consume them without parsing.
+
+```json
+{
+  "generated_at": "2026-08-09T12:00:00-04:00",
+  "clients": { "total": 12, "online": 11, "offline": 1, "error": 0, "setup": 0 },
+  "queue": { "queued": 0, "running": 1 },
+  "backup_jobs_total": [ { "status": "completed", "count": 4821 } ],
+  "plans": [
+    { "id": 5, "client_id": 3, "name": "daily",
+      "last_success_at": "2026-08-09 06:19:41", "last_success_ts": 1786371581,
+      "last_success_duration_seconds": 1170, "last_success_bytes": 5368709120 }
+  ],
+  "repositories": [
+    { "id": 12, "client_id": 3, "name": "main", "storage_type": "local", "size_bytes": 128849018880 }
+  ]
+}
+```
+
+`last_success_ts` is the field to alert on — "no successful backup in N hours" is the check most people actually want.
+
+#### Fleet Summary
+```
+GET /api/v1/summary
+```
+
+Every client with its plans and each plan's most recent backup result, nested — one request instead of fanning out per client.
+
+```json
+{
+  "clients": [
+    { "id": 3, "name": "web-01", "status": "online",
+      "backup_plans": [
+        { "id": 5, "name": "daily", "enabled": true,
+          "repository_id": 12, "repository_name": "main",
+          "last_backup": { "job_id": 9101, "result": "completed",
+                           "duration_seconds": 1170,
+                           "queued_at": "...", "started_at": "...", "completed_at": "..." } }
+      ] }
+  ]
+}
+```
+
+`last_backup` is `null` for a plan that has never run.
+
+---
+
+### Dashboard
+
+#### Dashboard Summary — v2.73.0
+```
+GET /api/v1/dashboard
+```
+
+Everything a status screen needs in one round trip, scoped to the caller's clients.
+
+**Response:**
+```json
+{
+  "clients": { "total": 12, "online": 11, "offline": 1, "error": 0, "setup": 0 },
+  "jobs": { "running": 2, "queued": 3, "failed_24h": 1, "completed_24h": 47 },
+  "storage": { "used_bytes": 0, "total_bytes": 0, "locations": 2 },
+  "active": [
+    { "id": 88, "client": "web-01", "client_id": 3, "repo": "daily",
+      "task_type": "backup", "status": "running",
+      "bytes_processed": 0, "bytes_total": 0,
+      "files_processed": 0, "files_total": 0, "started_at": "..." }
+  ],
+  "notifications_unread": 4,
+  "maintenance_mode": false,
+  "updates": { "server_available": false, "agents_outdated": 3 },
+  "generated_at": "2026-08-09T12:00:00-04:00"
+}
+```
+
+`updates` is **admin-only** and is `null` for everyone else. It exists so a client can show an "upgrade available" indicator without a second request. Where both are set, treat a server update as taking precedence over the agent count — that's what the web UI does.
+
+---
+
+### Notifications
+
+#### List Notifications — v2.73.0
+```
+GET /api/v1/notifications
+```
+
+Same visibility rules as the web notification bell: global notifications, the caller's own, and client-scoped ones for clients they can access.
+
+**Query parameters:** `limit` (default 50, max 200), `offset`
+
+**Response:**
+```json
+{
+  "notifications": [
+    { "id": 91, "agent_id": 3, "level": "critical", "title": "Backup failed",
+      "message": "...", "occurrence_count": 2,
+      "read_at": null, "resolved_at": null, "created_at": "..." }
+  ],
+  "unread": 4,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+#### Mark Read — v2.73.0
+```
+POST /api/v1/notifications/{id}/read
+POST /api/v1/notifications/read-all
+```
+
+---
+
+### Catalog & Restore
+
+#### Browse Archive Files — v2.73.0
+```
+GET /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}/files
+```
+
+Paginated catalog browse. Archives routinely hold millions of rows, so this is keyset-paginated rather than offset-paginated.
+
+**Query parameters:**
+- `path` — directory prefix to list (default: the archive root)
+- `limit` — page size
+- `cursor` — opaque cursor from the previous page's `next_cursor`
+
+**Response:**
+```json
+{
+  "path": "/var/www",
+  "dirs": ["/var/www/html", "/var/www/logs"],
+  "files": [
+    { "file_name": "index.php", "path": "/var/www/index.php", "file_size": 4096, "mtime": "2026-05-30 20:34:33" }
+  ],
+  "next_cursor": "aW5kZXgucGhw"
+}
+```
+
+`next_cursor` is present only while more rows exist — pass it back as `cursor` for the next page. **Directories are returned on the first page only** (when `cursor` is unset); subsequent pages contain files alone.
+
+#### Restore Files — v2.73.0
+```
+POST /api/v1/clients/{id}/restore
+```
+
+Queues a file restore. Requires the **restore** permission on the client.
+
+**Request:**
+```json
+{
+  "archive_id": 812,
+  "paths": ["/var/www/html", "/etc/nginx/nginx.conf"],
+  "destination": "/restore/2026-08-09"
+}
+```
+
+**Response:** the queued job, so the caller can poll `GET /api/v1/jobs/{id}` for progress.
+
+---
+
+## Session API
+
+Endpoints for signing a *user* in, rather than using a pre-minted admin token. These back the BBS mobile app; anything that can hold a bearer token can use them.
+
+### Discover a Server — v2.73.0
+```
+GET /api/v1/auth/discover
+```
+
+Unauthenticated. Confirms a hostname really is a BBS server and reports which sign-in methods it offers, so a client can render the right controls before asking for a password.
+
+**Response:**
+```json
+{
+  "product": "Borg Backup Server",
+  "server_name": "Acme Backups",
+  "version": "2.74.0",
+  "api_version": 1,
+  "local_login_enabled": true,
+  "oidc_enabled": true,
+  "oidc_button_label": "Login with SSO",
+  "logo_url": "/branding/icon/180",
+  "default_theme": "dark"
+}
+```
+
+Returns nothing an anonymous visitor can't already see on the login page. Rate limited.
+
+### Sign In — v2.73.0
+```
+POST /api/v1/auth/login
+```
+
+**Request:**
+```json
+{ "username": "marc", "password": "...", "device_name": "Marc's iPhone", "device_id": "5F2C..." }
+```
+
+`device_id` is a stable identifier the client generates once and keeps. Signing in again from the same device replaces that device's previous token instead of accumulating rows.
+
+**Response (signed in):**
+```json
+{
+  "status": "ok",
+  "token": "bbs_tok_...",
+  "expires_at": null,
+  "user": { "id": 1, "username": "marc", "email": "marc@example.com",
+            "role": "admin", "timezone": "America/New_York",
+            "time_format": "12h", "theme": "dark", "all_clients": true }
+}
+```
+
+**Response (two-factor required):**
+```json
+{ "status": "2fa_required", "challenge": "<opaque>", "expires_in": 300 }
+```
+
+**Errors:** `401` bad credentials · `403` local login disabled · `429` rate limited (5 attempts / 5 minutes, same limiter as the web form).
+
+### Complete Two-Factor — v2.73.0
+```
+POST /api/v1/auth/2fa
+```
+
+The `challenge` is the credential; it is single-use and expires in 300 seconds.
+
+**Request:**
+```json
+{ "challenge": "<opaque>", "code": "123456", "device_name": "...", "device_id": "..." }
+```
+
+`code` is either a 6-digit TOTP or an `XXXX-XXXX` recovery code. On success the response matches the login success shape, plus `recovery_codes_remaining` when a recovery code was spent.
+
+**Errors:** `401` bad code · `410` challenge expired or already used · `429` rate limited.
+
+### Single Sign-On — v2.73.0
+```
+GET  /api/v1/auth/oidc/start?device_id=...&device_name=...&redirect=...
+POST /api/v1/auth/oidc/exchange
+```
+
+SSO is brokered by the server, so **no identity-provider configuration changes are needed** — BBS remains the confidential OIDC client and the app never becomes a second one.
+
+Open `oidc/start` in a system browser. After the provider returns, the server redirects to the client's registered scheme with a one-time code (60s, single use), which is exchanged over TLS for the real token:
+
+```json
+{ "code": "...", "state": "...", "device_id": "...", "device_name": "..." }
+```
+
+The extra hop keeps the long-lived token out of a redirect URL, which is not a private channel on most platforms. `redirect` must be an allow-listed application scheme; anything else is rejected rather than followed.
+
+### Session Management — v2.73.0
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/auth/me` | The current user plus `capabilities.{is_admin, all_clients}`. Use it on start-up to validate a stored token. |
+| POST | `/api/v1/auth/logout` | Deletes the calling token. Always `204`, even if already gone. |
+| GET | `/api/v1/auth/sessions` | This user's session tokens: `id`, `device_name`, `created_at`, `last_used_at`, `last_seen_ip`, `current`. |
+| DELETE | `/api/v1/auth/sessions/{id}` | Revokes one — including remotely wiping a lost device. |
+
+### Push Registration — v2.73.0
+```
+POST   /api/v1/push/register
+DELETE /api/v1/push/register
+```
+
+Registers a device for push notification of backup failures: `{device_id, apns_token, platform}`. Registration is stored; server-side delivery is separate future work.
+
+---
+
+## My Profile
+
+The account settings of the **calling user**. Available since **v2.74.0**. Every endpoint works with either token kind and needs no special role — a user administers their own account.
+
+### Get Profile
+```
+GET /api/v1/profile
+```
+
+**Response:**
+```json
+{
+  "user": {
+    "id": 1, "username": "admin", "email": "admin@example.com",
+    "role": "admin", "all_clients": true,
+    "timezone": "America/New_York", "time_format": "24h", "theme": "dark",
+    "auth_provider": "local",
+    "created_at": "2026-02-07 14:22:10"
+  },
+  "storage_alerts": { "mode": "percent", "value": 90 },
+  "two_factor": { "enabled": true, "enabled_at": "2026-03-01 09:00:00", "recovery_codes_remaining": 6 },
+  "reports": { "enabled": true, "hour": 6, "frequency": "daily", "day": 1, "smtp_enabled": true }
+}
+```
+
+`auth_provider` is `local` or `oidc`. SSO accounts have no password, so password-backed actions (password change, 2FA disable, recovery-code regeneration) return `400` for them.
+
+### Update Profile
+```
+PATCH /api/v1/profile
+```
+
+Partial — send only what changed. Returns the updated `user` object.
+
+```json
+{ "email": "...", "timezone": "America/Denver", "time_format": "24h", "theme": "dark" }
+```
+
+**Errors:** `422` for an unknown timezone, an invalid `time_format`/`theme`, or an email already in use.
+
+> Changing `timezone` affects **display only**. Schedules keep their own declared timezone and their own next run — a timezone change never moves when a backup fires.
+
+### Timezone List
+```
+GET /api/v1/profile/timezones
+```
+
+Every zone with the offset **in effect now**, so a client with no timezone database can render and sort a picker.
+
+```json
+{
+  "timezones": [
+    { "id": "America/New_York", "label": "New York", "region": "America",
+      "offset_minutes": -240, "offset_label": "GMT-4" }
+  ],
+  "detected": null
+}
+```
+
+### Change Password
+```
+POST /api/v1/profile/password
+```
+
+```json
+{ "current_password": "...", "new_password": "..." }
+```
+
+Minimum 6 characters. **Changing the password revokes the user's other session tokens** and reports how many; the calling token stays alive, so the client that made the change is not signed out of itself.
+
+```json
+{ "status": "ok", "other_sessions_revoked": 3 }
+```
+
+**Errors:** `401` wrong current password · `422` new password too short.
+
+### Low-Storage Alerts
+```
+PUT /api/v1/profile/storage-alerts
+```
+
+```json
+{ "mode": "percent", "value": 90 }
+```
+
+`mode` is `percent`, `gb_free` or `disabled`. `value` is clamped to 1–100 for `percent`, and ≥1 otherwise.
+
+### Two-Factor Authentication
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/api/v1/profile/2fa/setup` | — | `{ "secret": "...", "otpauth_uri": "otpauth://totp/...", "expires_in": 600 }` |
+| POST | `/api/v1/profile/2fa/enable` | `{ "code": "123456" }` | `{ "recovery_codes": ["ABCD-1234", ...] }` |
+| POST | `/api/v1/profile/2fa/disable` | `{ "password": "..." }` | `{ "status": "ok" }` |
+| POST | `/api/v1/profile/2fa/recovery-codes` | `{ "password": "..." }` | `{ "recovery_codes": [...] }` |
+
+- `setup` returns the **`otpauth` URI, not a rendered QR image**, so a client can draw its own QR and offer the key for manual entry.
+- The pending enrolment secret is held **server-side** for 10 minutes. `enable` therefore needs only the `code` — it never trusts a secret sent back by the client. Enabling after that window returns `410`.
+- **Recovery codes are shown once and cannot be retrieved again.** Capture them from the response.
+- Regenerating recovery codes requires the account password, unlike the web page — an unlocked device should not be able to rotate them silently.
+
+### Reports
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/api/v1/profile/reports` | Preferences, `smtp_enabled`, and recent reports |
+| PUT | `/api/v1/profile/reports/preferences` | `{enabled, hour, frequency, day}` |
+| GET | `/api/v1/reports/{id}` | The stored report data |
+| POST | `/api/v1/reports/generate` | Generates one now; returns `{"id": 13}` |
+| POST | `/api/v1/reports/{id}/email` | Optional `{"email": "..."}`; defaults to the caller |
+
+`hour` is 0–23 **in the user's timezone**; `day` is 0–6 with Sunday = 0 and only applies when `frequency` is `weekly`.
+
+`GET /api/v1/reports/{id}` returns the report's structured data rather than rendered HTML, so a client can present it natively. **It is filtered to the clients the caller can access** — the stored report covers every client on the server, and the summary is recomputed over the caller's own scope. Whole-server storage figures are included for admins only.
+
+---
+
+## Server Settings
+
+> **Unreleased.** These endpoints are on `main` and will ship in the next release. Check `GET /api/v1/auth/discover` for a server's version before relying on them.
+
+Server-wide configuration, so **every endpoint in this section is admin-only** and returns `403` otherwise.
+
+Three rules hold throughout:
+
+1. **`PATCH` is genuinely partial.** Only keys present in the body are written; absent keys are left alone. A client can save one section without round-tripping fields it never displayed.
+2. **Values are typed.** The settings store keeps everything as strings; the API casts on the way out, so `"1"` becomes `true` and `"587"` becomes `587`.
+3. **Secrets are write-only.** Send a value to set it, omit it to keep the stored one. Secrets are never returned — they appear as `*_set` booleans instead.
+
+### Get All Settings
+```
+GET /api/v1/settings
+```
+
+Returns all four sections at once.
+
+```json
+{
+  "general": {
+    "max_queue": 4, "agent_poll_interval": 30, "stall_timeout_minutes": 120,
+    "agent_offline_notify_minutes": 30, "auto_retry_failed_backups": true,
+    "auto_retry_max_attempts": 3, "auto_update_agents": false,
+    "auto_compact_day": 0, "auto_compact_hour": 3,
+    "self_backup_enabled": true, "self_backup_catalogs": false, "self_backup_retention": 14,
+    "maintenance_mode": false, "debug_mode": false, "default_theme": "dark",
+    "server_host": "backup.example.com", "url_protocol": "https", "ssh_port": 22,
+    "session_timeout_hours": 24, "notification_retention_days": 30,
+    "force_2fa": false, "telemetry_opt_out": false
+  },
+  "email": {
+    "smtp_host": "mail.example.com", "smtp_port": 587, "smtp_user": "bbs@example.com",
+    "smtp_secure": "tls", "smtp_from": "bbs@example.com", "smtp_pass_set": true,
+    "inapp_notify_success_events": false,
+    "email_on_backup_failed": true, "email_on_backup_warning": true,
+    "email_on_agent_offline": true, "email_on_storage_low": true,
+    "email_on_missed_schedule": false
+  },
+  "auth": {
+    "oidc_enabled": false, "oidc_provider_url": "", "oidc_client_id": "",
+    "oidc_client_secret_set": false, "oidc_redirect_url": "",
+    "oidc_scopes": "openid profile email", "oidc_button_label": "Sign in with SSO",
+    "oidc_new_user_policy": "deny", "oidc_template_user_id": null,
+    "oidc_logout_enabled": false
+  },
+  "branding": {
+    "login_theme": "dark", "icon_url": "/branding/icon/180",
+    "app_icon_url": null, "login_logo_url": null,
+    "navbar_icon_set": true, "login_logo_set": false
+  }
+}
+```
+
+### Update a Section
+```
+PATCH /api/v1/settings/{section}
+```
+
+`section` is `general`, `email`, `auth` or `branding`. Returns the updated section.
+
+```
+PATCH /api/v1/settings/general
+{ "maintenance_mode": true, "max_queue": 6 }
+```
+
+Write-only secrets: `smtp_pass` on the `email` section, `oidc_client_secret` on `auth`. Send either to set it; omit it to leave the stored value alone.
+
+**Changing `server_host` has side effects.** Repository paths bake the host in at creation time, so changing it rewrites the repository paths of every client without a per-client host override, and rewrites `APP_URL`. The response reports what happened:
+
+```json
+{ "general": { "...": "..." }, "side_effects": { "repo_paths_rewritten": 24 } }
+```
+
+### Send a Test Email
+```
+POST /api/v1/settings/email/test
+```
+
+Optional `{"to": "..."}`; defaults to the caller's address. Returns `{"status":"ok"}`, `409` if SMTP isn't configured, or `502` with the failure.
+
+---
+
+### Notification Services
+
+> **Unreleased.**
+
+Apprise notification targets — Discord, Slack, Telegram, ntfy and many others. Not to be confused with push notification to a mobile device, which is `POST /api/v1/push/register`.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/v1/notification-services` | — | services + event types |
+| POST | `/api/v1/notification-services` | `{name, apprise_url, events, enabled}` | the created service |
+| PATCH | `/api/v1/notification-services/{id}` | partial | the updated service |
+| DELETE | `/api/v1/notification-services/{id}` | — | `204` |
+| POST | `/api/v1/notification-services/{id}/test` | — | `{"status":"ok"}` or `502` |
+
+```json
+{
+  "services": [
+    { "id": 3, "name": "Ops Slack", "service_type": "slack", "enabled": true,
+      "url_hint": "slack://...T0A1B",
+      "events": { "backup_failed": true, "backup_completed": false },
+      "last_used_at": "...", "created_at": "..." }
+  ],
+  "event_types": {
+    "backup_completed": "Backup Completed",
+    "backup_warning": "Backup Completed with Warnings",
+    "backup_failed": "Backup Failed",
+    "restore_completed": "Restore Completed",
+    "restore_failed": "Restore Failed",
+    "agent_offline": "Client Offline",
+    "agent_online": "Client Online",
+    "repo_check_failed": "Check Failed",
+    "repo_compact_done": "Compact Done",
+    "storage_low": "Storage Low",
+    "s3_sync_failed": "S3 Sync Failed",
+    "s3_sync_done": "S3 Sync Done",
+    "missed_schedule": "Missed Schedule"
+  }
+}
+```
+
+- **`apprise_url` is a secret** — it embeds a webhook credential and is never returned. `url_hint` is a redacted form for telling two targets apart. Sending an empty `apprise_url` on a `PATCH` keeps the stored one; it never clears it.
+- `service_type` is derived server-side from the URL scheme.
+- `event_types` ships with the response rather than being hard-coded in a client — the list has grown more than once, and a stale copy silently drops new events from an editor.
+
+---
+
+### Backup Templates
+
+> **Unreleased.**
+
+Reusable plan definitions.
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/v1/backup-templates` | — |
+| POST | `/api/v1/backup-templates` | `{name, description, directories, excludes, advanced_options}` |
+| PATCH | `/api/v1/backup-templates/{id}` | partial |
+| DELETE | `/api/v1/backup-templates/{id}` | — |
+
+```json
+{ "templates": [
+  { "id": 2, "name": "Web server", "description": "docroot and vhosts",
+    "directories": "/var/www\n/etc/nginx", "excludes": "*.log",
+    "advanced_options": null, "usage_count": 3,
+    "created_at": "...", "updated_at": "..." }
+] }
+```
+
+`directories` and `excludes` are newline-separated, exactly as stored. `usage_count` reports how many plans were created from the template — worth checking before deleting one.
+
+---
+
+### API Tokens
+
+> **Unreleased.**
+
+Manage the tokens described at the top of this page.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/v1/tokens` | — | `{ "tokens": [...] }` |
+| POST | `/api/v1/tokens` | `{name, can_read_secrets}` | `{ "id": 9, "token": "bbs_tok_..." }` |
+| DELETE | `/api/v1/tokens/{id}` | — | `204` |
+
+```json
+{ "tokens": [
+  { "id": 9, "name": "Grafana", "kind": "user", "can_read_secrets": false,
+    "user_id": 1, "username": "admin",
+    "created_at": "...", "last_used_at": "...", "last_seen_ip": "10.0.0.4",
+    "expires_at": null, "device_name": null, "is_current": false }
+] }
+```
+
+- **The token value is returned once, at creation, and never again.**
+- **`is_current`** marks the token making the request. Revoking it signs the caller out, and a list of `bbs_tok_...` rows is otherwise indistinguishable — check this before offering a revoke button.
+- **A session token cannot create a `can_read_secrets` token** (`403`). Session tokens are barred from reading secrets, and minting one would walk around that.
+- The hosted platform's own token cannot be revoked here (`403`).
+- Duplicate names return `409`.
+
+---
+
+### Updates
+
+> **Unreleased.**
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/v1/updates` | — | server and agent update state |
+| POST | `/api/v1/updates/check` | — | forces a release check, then the same shape |
+| POST | `/api/v1/clients/{id}/upgrade-agent` | — | queues one agent upgrade |
+| POST | `/api/v1/updates/upgrade-agents` | `{client_ids?}` | queues several |
+
+```json
+{
+  "server": {
+    "current_version": "2.74.0",
+    "latest_version": "2.75.0",
+    "update_available": true,
+    "release_notes": "...",
+    "release_url": "https://github.com/marcpope/borgbackupserver/releases/tag/v2.75.0",
+    "include_prereleases": false,
+    "checked_at": "2026-08-10 03:21:36"
+  },
+  "agents": {
+    "bundled_version": "2.74.0",
+    "outdated": [ { "id": 7, "name": "web-01", "agent_version": "2.70.1" } ]
+  }
+}
+```
+
+Agents that already have a pending upgrade job are skipped rather than double-queued; the response reports how many were actually queued. Omit `client_ids` to upgrade every outdated agent.
+
+**There is deliberately no endpoint to upgrade the server itself.** That restarts the application, which is not something to trigger over a connection that may drop mid-request with no console to recover from. Use the web UI or the CLI for a server upgrade.
+
 ---
 
 ## Example: Full Ansible Workflow
@@ -1019,11 +1796,12 @@ Flat aggregated view of every backup plan + its schedule + most recent status ac
 |------|---------|
 | 400 | Bad request (missing required fields) |
 | 401 | Invalid or missing API token |
-| 403 | Token does not belong to an admin user |
-| 404 | Resource not found |
-| 409 | Conflict (duplicate name/path) |
-| 422 | Unprocessable entity (request rejected by deployment policy) |
+| 403 | Not permitted: an admin-only endpoint called by a non-admin, a client the caller can't access, or a missing per-client permission |
+| 404 | Resource not found (including a client outside the caller's scope) |
+| 409 | Conflict (duplicate name/path, or a precondition such as SMTP not configured) |
+| 422 | Unprocessable entity (invalid field value, or rejected by deployment policy) |
 | 429 | Rate limited (too many failed auth attempts) |
+| 410 | Gone (a single-use challenge or setup window has expired) |
 | 500 | Server error |
 
 All errors return:
