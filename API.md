@@ -1565,7 +1565,7 @@ POST /api/v1/auth/login
 
 **Request:**
 ```json
-{ "username": "marc", "password": "...", "device_name": "Marc's iPhone", "device_id": "5F2C..." }
+{ "username": "jsmith", "password": "...", "device_name": "Ops phone", "device_id": "5F2C..." }
 ```
 
 `device_id` is a stable identifier the client generates once and keeps. Signing in again from the same device replaces that device's previous token instead of accumulating rows.
