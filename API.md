@@ -1576,7 +1576,7 @@ POST /api/v1/auth/login
   "status": "ok",
   "token": "bbs_tok_...",
   "expires_at": null,
-  "user": { "id": 1, "username": "marc", "email": "marc@example.com",
+  "user": { "id": 1, "username": "jsmith", "email": "jsmith@example.com",
             "role": "admin", "timezone": "America/New_York",
             "time_format": "12h", "theme": "dark", "all_clients": true }
 }
