@@ -139,6 +139,46 @@ Removes the client, deprovisions SSH access, and deletes storage.
 
 ---
 
+#### Agent Install Command — v2.78.0
+```
+GET /api/v1/clients/{id}/install
+```
+
+The command to run on the machine being backed up, assembled server-side so a caller never builds it from parts and gets a flag wrong. The PowerShell form is returned for Windows clients, the curl form otherwise.
+
+**Admin only.** This is the one endpoint that returns a client's `api_key`. It is an install-time enrolment credential, already shown on the client page to any admin who opens it, so withholding it here would break an install screen without protecting anything — but it is a deliberate exception, not a loosening: `GET /api/v1/clients/{id}` still omits it, and no list endpoint returns it.
+
+```json
+{
+  "command": "curl -s https://backups.example.com/get-agent | sudo bash -s -- --server https://backups.example.com --key bbs_agent_ab12…",
+  "api_key": "bbs_agent_ab12…",
+  "server_url": "https://backups.example.com",
+  "os_hint": "linux",
+  "status": "online"
+}
+```
+
+`os_hint` is `linux`, `windows` or `macos`.
+
+#### Client Statistics — v2.78.0
+```
+GET /api/v1/clients/{id}/stats
+```
+
+The figures the client page shows, computed server-side so two consumers can't disagree about the same client through different windowing.
+
+```json
+{
+  "next_backup": { "at": "2026-08-12 03:00:00", "plan_name": "Nightly" },
+  "avg_duration_seconds": 452,
+  "sample_size": 30,
+  "success_rate": { "succeeded": 23, "total": 30 },
+  "errors_7d": 5
+}
+```
+
+Windows used: the average is over the **last 30 completed backups** (`sample_size` says how many were found), the success rate over **30 days**, `errors_7d` over **7 days**, and `next_backup` is the soonest `next_run` among enabled schedules on enabled plans.
+
 ### Repositories
 
 #### List Repositories
@@ -365,6 +405,85 @@ Enable or disable off-site S3 sync for a single repository. Global S3 credential
 
 ---
 
+#### Repository Maintenance — v2.78.0
+```
+POST /api/v1/clients/{id}/repositories/{repo_id}/maintenance
+POST /api/v1/clients/{id}/repositories/{repo_id}/check
+```
+
+Queues one of the maintenance actions the web page offers. Requires the **repo_maintenance** permission.
+
+**Request:** `{"action": "check"}` — one of:
+
+| Action | What it does |
+|---|---|
+| `check` | Verify repository integrity |
+| `compact` | Reclaim disk space freed by earlier prunes |
+| `repair` | Attempt repair of a damaged repository |
+| `break_lock` | Clear a stale lock left by an interrupted operation |
+| `catalog_rebuild` | Rebuild file catalog entries that are missing |
+| `catalog_rebuild_full` | Re-read every archive and rebuild from scratch |
+
+`POST .../check` is a shorthand for `{"action": "check"}`.
+
+**Response (202):**
+```json
+{ "status": "queued", "job_id": 19865, "action": "compact", "task_type": "compact" }
+```
+
+One job of each kind at a time — different kinds may queue together. A second request while one is pending returns `409`:
+
+```json
+{ "status": "already_queued", "job_id": 19865, "action": "compact",
+  "message": "A Compact job is already queued or running for this repository" }
+```
+
+An unknown action returns `400` listing the valid ones.
+
+#### Rebuild the File Catalog — v2.78.0
+```
+POST /api/v1/clients/{id}/repositories/{repo_id}/catalog/sync
+```
+
+Requests a catalog rebuild — the action to offer when browsing reports a catalog as `pending`. Body `{"full": true}` re-reads every archive; omitted fills in what is missing. Same response shape as maintenance.
+
+#### Delete a Recovery Point — v2.78.0
+```
+DELETE /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}
+```
+
+Queues deletion of one recovery point. Requires the **manage_repos** permission. Refused with `409` while the archive is locked:
+
+```json
+{ "error": "This recovery point is locked — unlock it first", "reason": "locked" }
+```
+
+#### Databases in a Recovery Point — v2.78.0
+```
+GET /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}/databases
+```
+
+What a restore point contains — the step between choosing one and starting a database restore.
+
+```json
+{
+  "archive_id": 7995,
+  "archive_name": "plan2-2026-08-11_06-30-29",
+  "backed_up_at": "2026-08-11 06:39:34",
+  "has_databases": true,
+  "databases": ["app_db", "wordpress"],
+  "groups": [
+    { "connector_id": 4, "connector_name": "Primary MySQL", "engine": "mysql_dump",
+      "databases": ["app_db", "wordpress"], "per_database": true, "compress": true,
+      "dumped_at": { "app_db": "2026-08-11 02:29:16" } }
+  ]
+}
+```
+
+Groups mirror how the dumps are stored: several database configurations — including two of the same engine — restore independently. Each group carries its `connector_id` so it can be pre-selected for the restore rather than matched up by name. An archive with no dumps returns `has_databases: false` and empty arrays, not an error.
+
+Archive listings also carry **`has_databases`**, so only usable restore points need be offered.
+
 ### Backup Plans
 
 #### List Plans
@@ -500,7 +619,7 @@ GET /api/v1/clients/{id}/jobs
 **Query parameters:**
 - `limit` — max results (default 50, max 200)
 - `offset` — pagination offset
-- `status` — filter by status: `queued`, `sent`, `running`, `completed`, `failed`, `cancelled`
+- `status` — filter by status: `queued`, `sent`, `running`, `completed`, `failed`, `cancelled`. Since **v2.78.0** this accepts a comma-separated list (`?status=completed,failed`), which matters because results are ordered by `queued_at` — a client with a backlog would otherwise return queued rows ahead of the finished ones you asked for. An unrecognised value returns `400` naming the valid ones.
 
 **Response:**
 ```json
@@ -677,6 +796,26 @@ The plugin is automatically enabled for the client when a config is created.
 
 ---
 
+
+#### Update, Delete and Test a Plugin Config — v2.78.0
+```
+PUT    /api/v1/clients/{id}/plugin-configs/{configId}
+DELETE /api/v1/clients/{id}/plugin-configs/{configId}
+POST   /api/v1/clients/{id}/plugin-configs/{configId}/test
+```
+
+`PUT` takes `{"name": "…", "config": { … }}` and applies only what is present.
+
+**Secret fields are write-only.** Send a value to set it; they are never returned, appearing instead as `{field}_set` booleans. **An omitted or empty field keeps the stored value rather than clearing it** — so saving a form with a blank password box does not wipe the password.
+
+`DELETE` returns `204`, or `409` naming the repositories still using the configuration:
+
+```json
+{ "error": "In use by 1 repository/repositories", "reason": "repositories_attached",
+  "repositories": [ { "id": 12, "name": "main" } ] }
+```
+
+`test` answers immediately for S3 configurations — `{"status":"completed"}` or `502` with the failure. Everything else has to run on the client, so it queues a job and returns `202 {"status":"queued","job_id":N}`; poll it like any other.
 ### Storage
 
 #### List Storage Locations
@@ -1120,6 +1259,59 @@ A single machine-readable snapshot for health checks, dashboards and time-series
 
 `last_success_ts` is the field to alert on — "no successful backup in N hours" is the check most people actually want.
 
+#### Health — v2.78.0
+```
+GET  /health              (no credentials)
+GET  /api/v1/health       (token)
+```
+
+For monitoring. The two differ on purpose: `/health` is a liveness probe with no detail, safe to expose and cheap enough to poll every few seconds; `/api/v1/health` is the full picture and needs a token.
+
+```
+GET /health  →  {"status":"ok"}          200, or 503 when the app cannot serve
+```
+
+```json
+GET /api/v1/health
+{
+  "status": "warning",
+  "version": "2.78.0",
+  "checked_at": "2026-08-11T06:29:23-04:00",
+  "problems": ["clients: 1 of 24 client(s) offline"],
+  "checks": {
+    "database":    { "status": "ok", "message": "Reachable" },
+    "scheduler":   { "status": "ok", "message": "Running", "last_run": "…", "seconds_ago": 14 },
+    "storage":     { "status": "ok", "message": "2 location(s) with space available",
+                     "locations": [ { "name": "Default", "status": "ok", "used_percent": 62.4,
+                                      "total_bytes": 0, "free_bytes": 0 } ] },
+    "catalog":     { "status": "ok", "message": "Reachable" },
+    "clients":     { "status": "warning", "message": "1 of 24 client(s) offline",
+                     "counts": { "online": 23, "offline": 1, "error": 0, "setup": 0 } },
+    "backups":     { "status": "ok", "message": "No failures in the last 24 hours",
+                     "failed_24h": 0, "stalled": 0, "in_queue": 2 },
+    "maintenance": { "status": "ok", "message": "Off", "enabled": false }
+  }
+}
+```
+
+Each check is `ok`, `warning` or `critical`, and the overall status is the worst of them. **The HTTP status follows it: 200 for ok and warning, 503 for critical** — so a check that only reads the status code still alerts on the things that stop backups and stays quiet for the things that don't.
+
+What raises each:
+
+| Check | Warning | Critical |
+|---|---|---|
+| scheduler | 5 minutes late | 15 minutes late, or never run |
+| storage | 85% full | 95% full |
+| database | — | not reachable |
+| catalog | not reachable (browsing and restore only) | — |
+| clients | offline or reporting an error | — |
+| backups | failures in 24h, or jobs with no progress past the stall timeout | — |
+| maintenance | maintenance mode left on | — |
+
+Storage thresholds default to 85 and 95 percent; override with the `health_storage_warn_percent` and `health_storage_critical_percent` settings.
+
+This is deliberately more than "is the web app up" — agents keep backing up on their own poll, so a dead scheduler leaves the site perfectly responsive while every server-side job silently stops being queued.
+
 #### Fleet Summary
 ```
 GET /api/v1/summary
@@ -1239,6 +1431,14 @@ Paginated catalog browse. Archives routinely hold millions of rows, so this is k
 
 `next_cursor` is present only while more rows exist — pass it back as `cursor` for the next page. **Directories are returned on the first page only** (when `cursor` is unset); subsequent pages contain files alone.
 
+Since **v2.78.0** the response also carries the catalog's state, so an archive that has not been catalogued yet is distinguishable from one that is genuinely empty:
+
+```json
+{ "catalog": { "status": "pending", "synced_at": null, "job_id": 4188 } }
+```
+
+`ready` · `pending` (still building — `job_id` is set when a rebuild is already queued) · `unavailable` (the catalog engine is not reachable; browsing and search are unavailable, backups are unaffected). Request a rebuild with `POST .../repositories/{repo_id}/catalog/sync`.
+
 #### Restore Files — v2.73.0
 ```
 POST /api/v1/clients/{id}/restore
@@ -1256,6 +1456,77 @@ Queues a file restore. Requires the **restore** permission on the client.
 ```
 
 **Response:** the queued job, so the caller can poll `GET /api/v1/jobs/{id}` for progress.
+
+#### Search the Catalog — v2.78.0
+```
+GET /api/v1/clients/{id}/catalog/search?q=nginx.conf&archive_id=88&limit=100
+```
+
+Finds files without walking the tree — the practical way to locate something when you don't know the path. Reads the pre-built catalog, so it is a lookup rather than a scan of the archive.
+
+`archive_id` is optional; omitted searches **every** restore point, which answers "which backup still has this file?".
+
+```json
+{
+  "results": [
+    { "file_path": "/etc/nginx/nginx.conf", "file_name": "nginx.conf",
+      "file_size": 2048, "mtime": "2026-08-09 20:34:33",
+      "archive_id": 88, "archive_name": "plan12-2026-08-09_02-00-01" }
+  ],
+  "truncated": false,
+  "catalog": { "status": "ready" }
+}
+```
+
+`truncated` is accurate rather than inferred — the query fetches one row more than requested. `limit` defaults to 100, maximum 200.
+
+#### Download a Selection — v2.78.0
+```
+POST /api/v1/clients/{id}/download
+```
+
+Extracts a selection and streams it back as a `.tar.gz`. Requires the **restore** permission. This is the same extraction the web page performs.
+
+**Request:** `{"archive_id": 88, "paths": ["/etc/nginx", "/var/www/site"]}` — empty `paths` takes the whole archive.
+
+Errors are JSON and arrive **before** streaming begins; once the body is flowing the status has already been sent. When the server's staging area can't hold the selection it returns `507` with the figures:
+
+```json
+{ "error": "Not enough space to prepare this download…",
+  "reason": "insufficient_space",
+  "needed_bytes": 184549376, "free_bytes": 52428800 }
+```
+
+#### Database Connectors — v2.78.0
+```
+GET /api/v1/clients/{id}/db-connectors
+```
+
+The database configurations a restore can target. Credentials are never returned.
+
+```json
+{ "connectors": [ { "id": 3, "name": "Primary MySQL", "type": "mysql",
+                    "host": "localhost", "port": 3306, "database": "app" } ] }
+```
+
+`type` is `mysql`, `postgres` or `mongo`.
+
+#### Restore a Database — v2.78.0
+```
+POST /api/v1/clients/{id}/restore-db
+```
+
+One endpoint for every engine — the connector's type decides which task runs. Requires the **restore** permission.
+
+```json
+{ "connector_id": 3, "archive_id": 88,
+  "databases": [ { "name": "app_db", "mode": "replace" },
+                 { "name": "wordpress", "mode": "rename", "target_name": "wordpress_copy" } ] }
+```
+
+`mode` is `replace` or `rename`; `target_name` applies to `rename` and is sanitised server-side. Returns `202 {"job_id": 4212, "task_type": "restore_mysql", "status": "queued"}`.
+
+Restoring from an archive that holds no dumps returns `409`. Use the databases endpoint above to see what a restore point contains.
 
 ---
 
@@ -1365,7 +1636,28 @@ POST   /api/v1/push/register
 DELETE /api/v1/push/register
 ```
 
-Registers a device for push notification of backup failures: `{device_id, apns_token, platform}`. Registration is stored; server-side delivery is separate future work.
+Registers a device for push notification of backup failures.
+
+**Request:** `{device_id, push_token, platform, device_name, events}` — `apns_token` is accepted as an alias for `push_token`. `events` selects which notifications this device receives; omitted, it defaults to failures only.
+
+#### Registered Devices — v2.78.0
+```
+GET   /api/v1/push/devices?device_id=…
+PATCH /api/v1/push/devices/{device_id}
+```
+
+The calling user's own devices — not admin data, and scoped to that user.
+
+```json
+{ "devices": [ { "device_id": "…", "device_name": "Ops phone", "platform": "ios",
+                 "events": { "backup_failed": true, "backup_warning": false },
+                 "enabled": true, "created_at": "…", "updated_at": "…",
+                 "is_current": false } ] }
+```
+
+`is_current` marks the device whose id was passed as the `device_id` query parameter — a session token is per-user, not per-device, so that parameter is the only way the server can tell which handset is asking. Push tokens are never returned.
+
+`PATCH` takes `{"events": {…}}` or `{"enabled": false}` and returns the updated device. Disabling keeps the registration and stops delivery.
 
 ---
 
