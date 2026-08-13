@@ -38,8 +38,9 @@ To add a new backup client:
 
 1. Click the **Add Client** button on the client list page
 2. Enter a **Name** for the client (e.g., "Web Server 01", "Database Server - Production")
-3. If you're an administrator, you can assign an **Owner** (which user account owns this client)
-4. Click **Create Client**
+3. Choose a **Client Profile** — the kind of machine this is. The profile decides what this client's first backup plan is filled in with and how patient BBS is when it drops out mid-backup. See [[Client Profiles]].
+4. If you're an administrator, you can assign an **Owner** (which user account owns this client)
+5. Click **Create Client**
 
 Upon creation, BBS automatically generates:
 - A unique **API key** for agent authentication
@@ -178,4 +179,4 @@ The update is queued as a task, and the agent will download and install the new 
 
 ---
 
-**Next:** [[Linux Agent Setup|Agent Setup]] | [[Repositories]] | [[Backup-Plans]]
+**Next:** [[Linux Agent Setup|Agent Setup]] | [[Client Profiles]] | [[Repositories]] | [[Backup-Plans]]

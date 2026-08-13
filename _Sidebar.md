@@ -10,6 +10,7 @@
 **Using BBS**
 * [[Dashboard]]
 * [[Managing Clients]]
+* [[Client Profiles]]
 * [[Linux Agent Setup]]
 * [[macOS Agent Setup]]
 * [[Windows Agent Setup]]
