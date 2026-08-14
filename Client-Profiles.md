@@ -34,11 +34,25 @@ Three settings govern what BBS does when a client stops responding partway throu
 | **Give Up On Running Jobs After** | How long a client must be silent *and* reporting no progress before BBS treats its running backup as dead. |
 | **Retry Backoff** | How long to wait before the first retry. It doubles each attempt, capped at an hour. |
 
-All three are **blank by default**, which means "follow the server-wide setting" under **Settings → General**. Fill one in only when this kind of machine genuinely differs.
+| **Backup Overdue After** | How long this kind of machine may go without a *successful* backup before health monitoring calls it overdue. |
+
+All four are **blank by default**, which means "follow the server-wide setting" under **Settings → Agent**. Fill one in only when this kind of machine genuinely differs.
 
 That difference is the reason these live on the profile at all. A laptop that closes its lid mid-backup and reconnects twenty minutes later needs a much longer leash than a database server on a wired LAN, where thirty seconds of silence really does mean something broke. Before profiles, one number had to suit both: set it for the laptops and a genuinely stuck server sat unnoticed for an hour; set it for the servers and every laptop backup got killed and retried the moment someone walked to a meeting.
 
 A blank field is not the same as zero. Blank follows the server; `0` is an actual value.
+
+### Backup Overdue After
+
+This one is about monitoring rather than retries, and it is the setting to reach for if `/api/v1/health` keeps crying wolf.
+
+Health used to report a warning whenever any backup had failed in the last 24 hours. A laptop switched off for the weekend fails its scheduled runs, so anyone polling that endpoint got a steady stream of false alarms for machines that were simply not switched on.
+
+Retry attempts cannot substitute for this. They are capped at ten, which covers about eight hours, and raising the cap would only pile retries on top of the next day's scheduled runs.
+
+So a profile states its own tolerance — `336` hours (two weeks) for laptops, `24` for a database server — and health asks whether each client has gone longer than its kind is allowed, naming the ones that have. Failures inside the allowance are still reported in the response for context, but they do not change the status: a failure inside the allowance is exactly what the allowance is for.
+
+Clients with no enabled backup plan are excluded. One of those is not overdue, it is unconfigured.
 
 ## Assigning a profile
 

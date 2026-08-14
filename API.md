@@ -1891,16 +1891,18 @@ A profile is a named kind of machine — Laptops, DB Servers, Registers — carr
   "schedule": { "frequency": "weekly", "times": "23:30", "day_of_week": 6, "day_of_month": null },
   "retention": { "minutes": 0, "hours": 0, "days": 9, "weeks": 2, "months": 6, "years": 0 },
   "failure_handling": {
-    "max_retry_attempts": null, "give_up_after_minutes": 45, "retry_backoff_minutes": null
+    "max_retry_attempts": null, "give_up_after_minutes": 45,
+    "retry_backoff_minutes": null, "backup_overdue_hours": 336
   },
   "failure_handling_effective": {
-    "max_retry_attempts": 3, "give_up_after_minutes": 45, "retry_backoff_minutes": 5
+    "max_retry_attempts": 3, "give_up_after_minutes": 45,
+    "retry_backoff_minutes": 5, "backup_overdue_hours": 336
   },
   "client_count": 12
 }
 ```
 
-`failure_handling` is what the profile stores, where `null` means "follow the server-wide setting" in `GET /api/v1/settings`. `failure_handling_effective` is what will actually be used. Retention counts are per interval; `0` keeps none, `-1` keeps every one.
+`failure_handling` is what the profile stores, where `null` means "follow the server-wide setting" in `GET /api/v1/settings`. `backup_overdue_hours` is how long a client of this kind may go without a successful backup before `GET /api/v1/health` reports it overdue — two weeks for a laptop, a day for a server. `failure_handling_effective` is what will actually be used. Retention counts are per interval; `0` keeps none, `-1` keeps every one.
 
 `PATCH` updates the model only and deliberately leaves existing clients alone. The exception is failure handling, which is read live — change it and every client in the profile is treated with the new patience straight away.
 
