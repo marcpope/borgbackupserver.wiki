@@ -1789,6 +1789,7 @@ Three rules hold throughout:
 1. **`PATCH` is genuinely partial.** Only keys present in the body are written; absent keys are left alone. A client can save one section without round-tripping fields it never displayed.
 2. **Values are typed.** The settings store keeps everything as strings; the API casts on the way out, so `"1"` becomes `true` and `"587"` becomes `587`.
 3. **Secrets are write-only.** Send a value to set it, omit it to keep the stored one. Secrets are never returned — they appear as `*_set` booleans instead.
+4. **Values are effective, not raw.** A setting that has never been saved is returned as the default the server actually uses, not as `0`/`false`. What you read is what will happen.
 
 ### Get All Settings
 ```
@@ -1803,11 +1804,14 @@ Returns all four sections at once.
     "max_queue": 4, "agent_poll_interval": 30, "stall_timeout_minutes": 120,
     "agent_offline_notify_minutes": 30, "auto_retry_failed_backups": true,
     "auto_retry_max_attempts": 3, "auto_update_agents": false,
+    "job_offline_grace_minutes": 5, "auto_retry_backoff_minutes": 5,
+    "precount_files": true,
     "auto_compact_day": 0, "auto_compact_hour": 3,
     "self_backup_enabled": true, "self_backup_catalogs": false, "self_backup_retention": 14,
     "maintenance_mode": false, "debug_mode": false, "default_theme": "dark",
     "server_host": "backup.example.com", "url_protocol": "https", "ssh_port": 22,
     "session_timeout_hours": 24, "notification_retention_days": 30,
+    "storage_alert_threshold": 90,
     "force_2fa": false, "telemetry_opt_out": false
   },
   "email": {
@@ -1816,7 +1820,10 @@ Returns all four sections at once.
     "inapp_notify_success_events": false,
     "email_on_backup_failed": true, "email_on_backup_warning": true,
     "email_on_agent_offline": true, "email_on_storage_low": true,
-    "email_on_missed_schedule": false
+    "email_on_missed_schedule": false,
+    "apprise_urls": "", "apprise_on_backup_failed": true,
+    "apprise_on_backup_warning": false, "apprise_on_agent_offline": true,
+    "apprise_on_storage_low": true, "apprise_on_missed_schedule": false
   },
   "auth": {
     "oidc_enabled": false, "oidc_provider_url": "", "oidc_client_id": "",
@@ -1859,6 +1866,94 @@ POST /api/v1/settings/email/test
 ```
 
 Optional `{"to": "..."}`; defaults to the caller's address. Returns `{"status":"ok"}`, `409` if SMTP isn't configured, or `502` with the failure.
+
+---
+
+### Client Profiles
+
+> **Unreleased.**
+
+A profile is a named kind of machine — Laptops, DB Servers, Registers — carrying the settings a new client of that kind starts with. See [[Client Profiles]] for what they are and how they behave.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/v1/client-profiles` | — | profiles, each with `client_count` |
+| POST | `/api/v1/client-profiles` | profile fields | the created profile, `201` |
+| GET | `/api/v1/client-profiles/{id}` | — | one profile, plus `apply_impact` |
+| PATCH | `/api/v1/client-profiles/{id}` | partial | the updated profile |
+| DELETE | `/api/v1/client-profiles/{id}` | — | `204`; `409` on the default profile |
+| POST | `/api/v1/client-profiles/{id}/apply` | `{"confirm": true}` | what was overwritten |
+
+```json
+{
+  "id": 4, "name": "Laptops", "description": "Field machines that sleep mid-backup",
+  "is_default": false, "template_id": 3, "template_name": "Minimal (System Config)",
+  "schedule": { "frequency": "weekly", "times": "23:30", "day_of_week": 6, "day_of_month": null },
+  "retention": { "minutes": 0, "hours": 0, "days": 9, "weeks": 2, "months": 6, "years": 0 },
+  "failure_handling": {
+    "max_retry_attempts": null, "give_up_after_minutes": 45, "retry_backoff_minutes": null
+  },
+  "failure_handling_effective": {
+    "max_retry_attempts": 3, "give_up_after_minutes": 45, "retry_backoff_minutes": 5
+  },
+  "client_count": 12
+}
+```
+
+`failure_handling` is what the profile stores, where `null` means "follow the server-wide setting" in `GET /api/v1/settings`. `failure_handling_effective` is what will actually be used. Retention counts are per interval; `0` keeps none, `-1` keeps every one.
+
+`PATCH` updates the model only and deliberately leaves existing clients alone. The exception is failure handling, which is read live — change it and every client in the profile is treated with the new patience straight away.
+
+**Apply is destructive.** It overwrites directories, excludes, options, retention and each schedule's frequency and run times on every client in the profile, leaving repository, plugins and existing archives alone. It requires `{"confirm": true}`; without it the call returns `422` and the impact instead:
+
+```json
+{
+  "error": "confirm must be true — this overwrites settings on every client in the profile",
+  "apply_impact": { "clients": 12, "plans": 14, "schedules": 14 }
+}
+```
+
+`GET` on a single profile returns the same `apply_impact`, so the numbers can be shown before the user commits. Every apply is written to the server log. There is no undo.
+
+Clients carry `client_profile_id` and `client_profile_name` in `GET /api/v1/clients` and `GET /api/v1/clients/{id}`, and `PUT /api/v1/clients/{id}` accepts `client_profile_id` to move one.
+
+---
+
+### Push Notification Service
+
+> **Unreleased.**
+
+Whether this install is opted in to the push notification service, which brokers delivery to mobile devices. Distinct from `POST /api/v1/push/register`, which registers one *device*; this is the install-wide opt-in that has to happen first.
+
+```
+GET /api/v1/settings/push
+PUT /api/v1/settings/push
+```
+
+```json
+{
+  "push": {
+    "enabled": true,
+    "relay_url": "https://push.borgbackupserver.com",
+    "registered": true,
+    "server_id": "srv_dc8e8e3138af0f6a"
+  }
+}
+```
+
+`enabled` is the administrator's choice; `registered` is whether the install actually holds relay credentials. They can differ, and enabled-but-unregistered is the state worth showing.
+
+`PUT` takes `{"enabled": true|false, "relay_url": "https://…"}`. `enabled` is required (`422` otherwise); `relay_url` is optional and must be https (`422` otherwise).
+
+Turning it on is not simply a value being written — it registers this install with the relay, which is the first thing that ever leaves the server on its behalf. That is why it has its own endpoint rather than being a key inside a section `PATCH`, where a bulk save could enable it by accident.
+
+| Outcome | Status | Body |
+|---|---|---|
+| Disabled | 200 | `push.enabled: false`; nothing further is sent to the service |
+| Enabled and registered | 200 | `registered_ok: true` and a `message` |
+| Enabled, registration failed | 502 | `registered_ok: false` and a `message` explaining why |
+
+On failure the flag is deliberately left **on**, so a transient problem is retryable rather than silently reverting.
 
 ---
 
