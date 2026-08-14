@@ -26,15 +26,14 @@ A profile carries four groups of settings.
 
 ## Failure handling
 
-Three settings govern what BBS does when a client stops responding partway through a backup:
+Four settings govern how BBS treats a client that is not backing up:
 
 | Setting | What it does |
 |---|---|
 | **Max Retry Attempts** | How many times a backup is re-queued after the client drops out before BBS gives up and reports a failure. |
 | **Give Up On Running Jobs After** | How long a client must be silent *and* reporting no progress before BBS treats its running backup as dead. |
 | **Retry Backoff** | How long to wait before the first retry. It doubles each attempt, capped at an hour. |
-
-| **Backup Overdue After** | How long this kind of machine may go without a *successful* backup before health monitoring calls it overdue. |
+| **Backup Overdue After** | How long this kind of machine may go without a *successful* backup before health monitoring calls it overdue. Covered on its own below — it is about monitoring rather than retries. |
 
 All four are **blank by default**, which means "follow the server-wide setting" under **Settings → Agent**. Fill one in only when this kind of machine genuinely differs.
 
