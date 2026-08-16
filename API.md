@@ -1287,7 +1287,13 @@ GET /api/v1/health
     "catalog":     { "status": "ok", "message": "Reachable" },
     "clients":     { "status": "warning", "message": "1 of 24 client(s) offline",
                      "counts": { "online": 23, "offline": 1, "error": 0, "setup": 0 } },
-    "backups":     { "status": "ok", "message": "No failures in the last 24 hours",
+    "backups":     { "status": "warning",
+                     "message": "1 client(s) overdue: laptop-04 (59h, allows 48h)",
+                     "overdue_clients": 1,
+                     "overdue": [ { "client_id": 19, "client": "laptop-04",
+                                    "last_success": "2026-08-13 16:24:21",
+                                    "hours_since": 59, "allowed_hours": 48 } ],
+                     "default_overdue_hours": 48,
                      "failed_24h": 0, "stalled": 0, "in_queue": 2 },
     "maintenance": { "status": "ok", "message": "Off", "enabled": false }
   }
@@ -1305,12 +1311,52 @@ What raises each:
 | database | — | not reachable |
 | catalog | not reachable (browsing and restore only) | — |
 | clients | offline or reporting an error | — |
-| backups | failures in 24h, or jobs with no progress past the stall timeout | — |
+| backups | a client overdue for a successful backup, or jobs with no progress past the stall timeout | — |
 | maintenance | maintenance mode left on | — |
 
 Storage thresholds default to 85 and 95 percent; override with the `health_storage_warn_percent` and `health_storage_critical_percent` settings.
 
+##### The `backups` check — v2.91.0
+
+This used to warn whenever any backup had failed in the last 24 hours, which made the endpoint unusable for a fleet containing anything that gets switched off: a laptop away for the weekend fails its scheduled runs, and the endpoint went yellow every Monday.
+
+It now asks, per client, whether that machine has gone longer than **its profile allows** without a *successful* backup — see [[Client Profiles]]. Two weeks for laptops, a day for a database server, falling back to the `backup_overdue_hours` setting (default 48).
+
+- `overdue[]` names each client that is past its allowance, with `client_id` so a row can link straight to `GET /api/v1/clients/{id}`, how long it has been, and what it was allowed.
+- **`failed_24h` no longer affects the status.** It is still reported and still accurate, but a failure inside a client's allowance is exactly what the allowance is for. Anything that raises an alert from that number will disagree with `status`.
+- `stalled` still warns on its own — a job making no progress is a different problem from a client that is switched off.
+- Clients with **no enabled backup plan** are excluded. One of those is not overdue, it is unconfigured.
+
 This is deliberately more than "is the web app up" — agents keep backing up on their own poll, so a dead scheduler leaves the site perfectly responsive while every server-side job silently stops being queued.
+
+#### Server Stats — v2.91.1
+```
+GET /api/v1/server-stats
+```
+
+CPU, memory, network and disk for the machine BBS runs on. **Admin-only** (403 otherwise).
+
+Its own endpoint rather than more keys on `/api/v1/dashboard`, for the reason the web splits them: this is the part worth polling on a short timer, and it shells out to read the system.
+
+```json
+{
+  "cpu":     { "percent": 27.8, "load_1min": 1.11, "cores": 4 },
+  "memory":  { "percent": 8, "used_bytes": 2679644160, "total_bytes": 33656217600 },
+  "network": { "rx_bytes_per_sec": 42220, "tx_bytes_per_sec": 5673 },
+  "partitions": [
+    { "mount": "/",         "used_bytes": 59654615040,   "total_bytes": 209064382464,  "percent": 30 },
+    { "mount": "/var/bbs",  "used_bytes": 4219641307136, "total_bytes": 5283294392320, "percent": 84 }
+  ],
+  "featured_mount": "/var/bbs"
+}
+```
+
+- **Numbers, not formatted strings.** The web's equivalent formats server-side because its JavaScript only swaps text; anything drawing a meter needs the figures.
+- `network` values are **`null`**, not `0`, when throughput cannot be read on the host — so "idle" and "unavailable" stay distinguishable. Render a dash rather than "0 B/s" for null.
+- `featured_mount` is the partition worth showing first: the default storage location in hosted mode, else `/var/bbs`, else `/`. It is sent rather than described so a client doesn't reimplement that fallback and pick a different one.
+- A partition that `df` lists but cannot be measured in bytes returns `null` byte figures with `percent` still filled, so a meter can render either way.
+
+---
 
 #### Fleet Summary
 ```
@@ -1362,11 +1408,39 @@ Everything a status screen needs in one round trip, scoped to the caller's clien
   "notifications_unread": 4,
   "maintenance_mode": false,
   "updates": { "server_available": false, "agents_outdated": 3 },
+
+  "archives": {
+    "recovery_points": 912,
+    "original_bytes": 171639683998541,
+    "deduplicated_bytes": 4178435768320,
+    "on_disk_bytes": 4226652281692,
+    "dedup_savings_percent": 97.5,
+    "last_backup_at": "2026-08-16 11:42:07"
+  },
+
+  "jobs_24h": [
+    { "hour": "2026-08-15 13:00:00", "backup": 5, "restore": 0, "s3_sync": 0, "failed": 0 },
+    { "hour": "2026-08-15 14:00:00", "backup": 1, "restore": 0, "s3_sync": 0, "failed": 0 }
+  ],
+
   "generated_at": "2026-08-09T12:00:00-04:00"
 }
 ```
 
 `updates` is **admin-only** and is `null` for everyone else. It exists so a client can show an "upgrade available" indicator without a second request. Where both are set, treat a server update as taking precedence over the agent count — that's what the web UI does.
+
+**`archives`** — v2.91.1. Totals for the caller's clients, for a "backup summary" panel.
+
+- `on_disk_bytes` is what the repositories occupy, which is *not* the sum of `deduplicated_bytes`: compaction and pruning move one without the other, so expect them to differ by a percent or so.
+- `dedup_savings_percent` is computed and clamped server-side at 99.9. Rounding can otherwise reach 100 while dedup is still non-zero, and "100% saved" reads as a bug. Use the number rather than dividing, so every client rounds identically.
+- `last_backup_at` is null on an install that has never completed one.
+
+**`jobs_24h`** — v2.91.1. Twenty-four hourly buckets for a bar chart, oldest first.
+
+- **Always 24 entries**, including hours with nothing in them. A chart with gaps is a different shape from a chart with zeroes, and filling the gaps client-side means re-deriving them against a clock the client does not share with the server.
+- `hour` is the naive-UTC datetime the bucket starts, like every other datetime in this API.
+- A **failed** job is counted in `failed` only, never also in its own type — the four series are meant to stack, and counting a job twice would overstate the bar.
+- Note this counts *failed jobs*. The web dashboard's red bars are a different measure: unresolved `error` rows in the server log, so that chart agrees with the "Errors (24h)" tile and the log page it links to (#240). The two will not match, and neither is wrong.
 
 ---
 
@@ -1888,7 +1962,9 @@ A profile is a named kind of machine — Laptops, DB Servers, Registers — carr
 {
   "id": 4, "name": "Laptops", "description": "Field machines that sleep mid-backup",
   "is_default": false, "template_id": 3, "template_name": "Minimal (System Config)",
-  "schedule": { "frequency": "weekly", "times": "23:30", "day_of_week": 6, "day_of_month": null },
+  "schedule": { "frequency": "weekly", "times": "23:30",
+                "timezone": null, "timezone_effective": "UTC",
+                "day_of_week": 6, "day_of_month": null },
   "retention": { "minutes": 0, "hours": 0, "days": 9, "weeks": 2, "months": 6, "years": 0 },
   "failure_handling": {
     "max_retry_attempts": null, "give_up_after_minutes": 45,
@@ -1904,9 +1980,11 @@ A profile is a named kind of machine — Laptops, DB Servers, Registers — carr
 
 `failure_handling` is what the profile stores, where `null` means "follow the server-wide setting" in `GET /api/v1/settings`. `backup_overdue_hours` is how long a client of this kind may go without a successful backup before `GET /api/v1/health` reports it overdue — two weeks for a laptop, a day for a server. `failure_handling_effective` is what will actually be used. Retention counts are per interval; `0` keeps none, `-1` keeps every one.
 
+`schedule.timezone` — v2.91.1 — is the zone the run hours are stated in. `null` means the server's own zone, and `timezone_effective` is what an apply would actually write onto each schedule. It exists because a schedule stores its own timezone: without it, applying one profile wrote the same `01:00` into schedules that each read it differently, and the same profile appeared to run hours apart on different clients (#411).
+
 `PATCH` updates the model only and deliberately leaves existing clients alone. The exception is failure handling, which is read live — change it and every client in the profile is treated with the new patience straight away.
 
-**Apply is destructive.** It overwrites directories, excludes, options, retention and each schedule's frequency and run times on every client in the profile, leaving repository, plugins and existing archives alone. It requires `{"confirm": true}`; without it the call returns `422` and the impact instead:
+**Apply is destructive.** It overwrites directories, excludes, options, retention and each schedule's frequency, run times and timezone on every client in the profile, leaving repository, plugins and existing archives alone. It requires `{"confirm": true}`; without it the call returns `422` and the impact instead:
 
 ```json
 {
