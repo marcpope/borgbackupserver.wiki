@@ -1606,7 +1606,7 @@ Restoring from an archive that holds no dumps returns `409`. Use the databases e
 
 ## Session API
 
-Endpoints for signing a *user* in, rather than using a pre-minted admin token. These back the BBS mobile app; anything that can hold a bearer token can use them.
+Endpoints for signing a *user* in, rather than using a pre-minted admin token. Anything that can hold a bearer token can use them.
 
 ### Discover a Server — v2.73.0
 ```
@@ -1685,7 +1685,7 @@ GET  /api/v1/auth/oidc/start?device_id=...&device_name=...&redirect=...
 POST /api/v1/auth/oidc/exchange
 ```
 
-SSO is brokered by the server, so **no identity-provider configuration changes are needed** — BBS remains the confidential OIDC client and the app never becomes a second one.
+SSO is brokered by the server, so **no identity-provider configuration changes are needed** — BBS remains the confidential OIDC client and the calling client never becomes a second one.
 
 Open `oidc/start` in a system browser. After the provider returns, the server redirects to the client's registered scheme with a one-time code (60s, single use), which is exchanged over TLS for the real token:
 
