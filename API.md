@@ -868,6 +868,121 @@ Register a new local storage path that BBS can place repositories on. The path m
 - 400 — `label` and `path` required, path must be absolute, path must exist as a directory
 - 409 — a storage location already exists at that path
 
+#### Update Local Storage Location
+```
+PUT /api/v1/storage/{id}
+```
+
+Rename a location or make it the default. **The `path` is not editable** — repositories are stored under it, so relocating one is a filesystem operation, not a settings change. Sending a different `path` is rejected rather than ignored.
+
+**Request:** (both fields optional, at least one required)
+```json
+{
+  "label": "Main Array",
+  "is_default": true
+}
+```
+
+`is_default: true` demotes any other default. Refreshes `/etc/bbs/allowed-storage-paths`.
+
+**Errors:**
+- 404 — no such location
+- 422 — `path` differs from the stored one, `label` is empty, nothing to update, or an attempt to unset the default (make another location the default instead)
+
+#### Delete Local Storage Location
+```
+DELETE /api/v1/storage/{id}
+```
+
+**Unregisters** the location. Borg data on disk is left exactly where it is — the response returns `"data_removed": false` so a client can say so before asking for confirmation.
+
+**Response:**
+```json
+{"status": "ok", "deleted": 2, "data_removed": false}
+```
+
+**Errors:**
+- 404 — no such location
+- 409 — repositories still live there (the response includes a `repositories` array of their names), the location is the default, or it is the only one left
+
+#### Remote SSH Targets
+```
+GET    /api/v1/remote-ssh-configs
+POST   /api/v1/remote-ssh-configs
+GET    /api/v1/remote-ssh-configs/{id}
+PUT    /api/v1/remote-ssh-configs/{id}
+DELETE /api/v1/remote-ssh-configs/{id}
+```
+
+Manage the remote SSH hosts that repositories can be stored on — BorgBase, Hetzner Storage Box, rsync.net, or any plain SSH host with borg installed.
+
+**Create request:**
+```json
+{
+  "name": "Offsite (Hetzner)",
+  "provider": "hetzner",
+  "remote_host": "u123456.your-storagebox.de",
+  "remote_port": 23,
+  "remote_user": "u123456",
+  "remote_base_path": "./",
+  "ssh_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
+  "borg_remote_path": null,
+  "append_repo_name": true
+}
+```
+
+`provider` is one of `borgbase`, `hetzner`, `rsync.net`, or omitted for a plain SSH host. A `*.repo.borgbase.com` hostname is always treated as `borgbase`, since the quota lookup depends on it.
+
+**`ssh_private_key` is write-only.** It is stored encrypted and never returned; responses carry `ssh_private_key_set` (bool) instead. On `PUT`, an absent or empty value leaves the stored key untouched, so a client can round-trip a config it fetched without re-entering the key.
+
+**Response:**
+```json
+{
+  "id": 3,
+  "name": "Offsite (Hetzner)",
+  "provider": "hetzner",
+  "remote_host": "u123456.your-storagebox.de",
+  "remote_port": 23,
+  "remote_user": "u123456",
+  "remote_base_path": "./",
+  "borg_remote_path": null,
+  "append_repo_name": true,
+  "ssh_private_key_set": true,
+  "disk_total_bytes": 1099511627776,
+  "disk_used_bytes": 33181138944,
+  "disk_free_bytes": 1066330488832,
+  "disk_checked_at": "2026-08-18 10:00:03",
+  "disk_check_error": null,
+  "repository_count": 2,
+  "created_at": "2026-08-18 09:14:00"
+}
+```
+
+Disk figures come from the scheduler's 15-minute poll. BorgBase reports through its API; other hosts use `df`, and a host that refuses `df` (a borg-only shell) leaves the figures null with the reason in `disk_check_error`.
+
+**Errors:**
+- 404 — no such config
+- 409 — repositories still use this host; the response includes a `repositories` array of their names
+- 422 — missing `name` / `remote_host` / `remote_user` / `ssh_private_key`, an unrecognised `provider`, or nothing to update
+
+#### Test a Remote SSH Target
+```
+POST /api/v1/remote-ssh-configs/test         # an unsaved config
+POST /api/v1/remote-ssh-configs/{id}/test    # a saved one
+```
+
+Opens an SSH connection and asks the far end for its borg version. The unsaved form takes the same body as create (`remote_host`, `remote_user`, `ssh_private_key`, optional `remote_port` and `borg_remote_path`) so a key can be checked before it is stored, rather than discovering it was wrong when a backup fails hours later.
+
+**Response:**
+```json
+{"status": "ok", "version": "borg 1.4.0", "quota_changed": true}
+```
+```json
+{"status": "error", "error": "Permission denied (publickey)."}
+```
+
+Testing a *saved* config re-reads its quota on success, so a host that has just been fixed stops showing stale figures instead of waiting for the next poll. `quota_changed` is absent on the unsaved form.
+
 #### Storage Capacity
 ```
 GET /api/v1/storage/capacity
