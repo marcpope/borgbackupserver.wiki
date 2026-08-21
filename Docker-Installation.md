@@ -130,7 +130,19 @@ WEB_PORT=8080    # Web UI (HTTP) — mapped to container port 80
 SSH_PORT=2222    # SSH for borg agent connections — mapped to container port 22
 ```
 
-The `docker-compose.yml` uses these variables in both port mappings and the container environment, so they stay in sync automatically. To change ports, just edit `.env` — no need to touch `docker-compose.yml`.
+The `docker-compose.yml` uses these variables in the port mappings, so to change ports you edit `.env` and leave `docker-compose.yml` alone.
+
+**These set the host side of the mapping only.** Inside the container Apache always listens on 80 and sshd on 22, and that does not change. The mapping is `host:container`:
+
+```yaml
+ports:
+  - "${WEB_PORT:-8080}:80"   # WEB_PORT on the host  ->  80 in the container
+  - "${SSH_PORT:-2222}:22"   # SSH_PORT on the host  ->  22 in the container
+```
+
+If you edit `docker-compose.yml` by hand, change the number on the **left**. Pointing the right side somewhere else — `9080:8080`, say — maps to a port nothing is listening on, and the container starts and looks healthy while nothing answers.
+
+Whatever you set `WEB_PORT` to, `APP_URL` has to name the same port, because agents are given `APP_URL` to connect to. The container warns on startup if the two disagree.
 
 For example, to use standard ports:
 
