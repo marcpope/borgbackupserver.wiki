@@ -721,6 +721,8 @@ Jobs in flight across every client the caller can see, plus recent history and c
 
 `slots` is server-wide capacity (the `max_queue` setting). `stats` is scoped to the caller's own clients. `had_warnings` distinguishes a clean success from "completed with warnings".
 
+`GET /api/v1/clients/{id}/jobs` returns `had_warnings` on every entry too, as an int — a job that finished with warnings can be told from a clean one without fetching each job on its own.
+
 #### Cancel a Queued Job — v2.73.0
 ```
 POST /api/v1/queue/{id}/cancel
@@ -2263,6 +2265,7 @@ Manage the tokens described at the top of this page.
 | POST | `/api/v1/updates/check` | — | forces a release check, then the same shape |
 | POST | `/api/v1/clients/{id}/upgrade-agent` | — | queues one agent upgrade |
 | POST | `/api/v1/updates/upgrade-agents` | `{client_ids?}` | queues several |
+| POST | `/api/v1/updates/upgrade-server` | — | upgrades BBS itself |
 
 ```json
 {
@@ -2284,7 +2287,104 @@ Manage the tokens described at the top of this page.
 
 Agents that already have a pending upgrade job are skipped rather than double-queued; the response reports how many were actually queued. Omit `client_ids` to upgrade every outdated agent.
 
-**There is deliberately no endpoint to upgrade the server itself.** That restarts the application, which is not something to trigger over a connection that may drop mid-request with no console to recover from. Use the web UI or the CLI for a server upgrade.
+#### Upgrade the server
+
+```
+POST /api/v1/updates/upgrade-server
+→ 202 { "status": "started", "target": "2.92.1" }
+```
+
+Upgrades to the release the last check found. There is no way to name a target or a branch — that is a developer action and stays in the web UI.
+
+The upgrade restarts the application, so **the response races the restart**: it returns as soon as the upgrade has been started, and the connection may drop immediately afterwards. Treat a dropped connection after a 202 as success, wait a minute, and re-read `/api/v1/updates`. Warn the user before calling it.
+
+**Errors:**
+- 409 — an upgrade is already running, or backup and server jobs are still going. Both mean "not now"; the message says which.
+- 422 — no update information recorded, or already up to date. Call `/api/v1/updates/check` first.
+- 403 — the token is not an admin token.
+
+### SSL Certificate
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/v1/ssl` | — | certificate status |
+| POST | `/api/v1/ssl/renew` | `{force?}` | certbot's output |
+| PUT | `/api/v1/ssl/email` | `{email}` | the stored contact address |
+
+```json
+{
+  "installed": true,
+  "domains": ["backups.example.com"],
+  "issuer": "R11",
+  "expires_at": "2026-11-04 09:12:00",
+  "days_remaining": 74,
+  "expiring_soon": false,
+  "expired": false,
+  "auto_renewal": "active",
+  "self_signed": false,
+  "email": "admin@example.com"
+}
+```
+
+- `days_remaining` is the field to alert on. It is `null` when `installed` is false, which is correct for a server behind a proxy that terminates TLS elsewhere — not a fault.
+- `auto_renewal` is `active`, `cron`, `none` or `unknown`. **`none` means nothing will renew the certificate and it will expire**, which is worth surfacing more loudly than a comfortable `days_remaining`.
+- `self_signed: true` means renewal is impossible; don't offer it.
+- `email` is the contact address on the Let's Encrypt account. An empty string means none is set. Let's Encrypt stopped sending expiry warnings in June 2025, so this address does not warn you about expiry — BBS raises its own `certificate_expiring` notification for that.
+
+`POST /api/v1/ssl/renew` without `force` returns certbot's refusal when more than 30 days remain. That is the correct answer rather than a failure; show `output` as it comes back. `force` re-issues anyway and is rate-limited by Let's Encrypt, not by BBS.
+
+`PUT /api/v1/ssl/email` takes an empty string to clear the address. A malformed address is a 422.
+
+### Replace a Client's API Key
+
+```
+POST /api/v1/clients/{id}/rotate-key
+```
+
+```json
+{
+  "status": "ok",
+  "client_id": 3,
+  "api_key": "…",
+  "previous_key_revoked": true,
+  "reconfigure_location": "/etc/bbs-agent/config.ini, then restart the agent",
+  "reconfigure_instructions": "Set api_key under [server], then: sudo systemctl restart bbs-agent\nA containerised agent takes its key from BBS_API_KEY — update that and recreate the container."
+}
+```
+
+Issues a new agent key and stops accepting the old one at once — there is no grace period, because the point is to revoke a key that has leaked. Nothing else about the client changes: plans, schedules, repositories, jobs and the file catalogue are untouched.
+
+**The client cannot report until the new key is on the machine.** `reconfigure_location` is written to be shown to a person; say it before the action, not after.
+
+### Change a Repository Passphrase
+
+```
+POST /api/v1/repositories/{id}/passphrase
+```
+
+```json
+{ "passphrase": "a-new-one" }
+```
+
+Omit `passphrase` to have one generated. borg re-encrypts the repository key in place, so every archive stays where it is, and clients need no change — they are given the passphrase with each job.
+
+**Response (200):**
+```json
+{ "status": "ok", "repository_id": 14,
+  "passphrase": "47b9db267554e61260727c90a04951de",
+  "message": "Passphrase changed. Backups continue as normal — clients are given the passphrase with each job." }
+```
+
+`passphrase` is returned **only when the server generated it**; a caller that supplied one gets `null`.
+
+**Errors — and they are not alike:**
+
+| Status | Meaning |
+|---|---|
+| 422 | Nothing happened. A job is queued or running on this repository, the repository is unencrypted, the stored passphrase would not decrypt, or borg refused. The current passphrase still works. |
+| 500 with `"orphaned": true` | **borg changed the passphrase and the server could not store it.** The repository is intact and nothing knows how to open it. |
+
+In the 500 case `error` carries the new passphrase as plain text and it is the only copy that exists. Record it immediately. Do not render that as a message that disappears.
 
 ---
 
