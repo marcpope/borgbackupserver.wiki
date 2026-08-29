@@ -349,6 +349,17 @@ backups.example.com {
 
 Set `APP_URL=https://backups.example.com` in your `docker-compose.yml` so agents and the web UI use the correct URL.
 
+### Real client IPs behind the proxy
+
+With a proxy in front, every request reaches the container from the proxy's address, so logs and last-seen IPs show the proxy instead of the client. Set `TRUSTED_PROXIES` to the proxy's IP or network (comma-separated IPs or CIDRs) and BBS will use the `X-Forwarded-For` header — but only for requests that actually come from those addresses, so clients can't forge their IP:
+
+```yaml
+environment:
+  - TRUSTED_PROXIES=172.18.0.0/16
+```
+
+Use the address the proxy connects *from* as the container sees it. For a proxy container on the same Docker network that's the network's subnet (`docker network inspect <network>` shows it); for a proxy on the host it's the Docker bridge gateway (often `172.17.0.1`). Requires BBS v2.93.6 or later. Restart the container after changing it.
+
 ## Backup & Restore of BBS Itself
 
 ### Volume-Level Backup
