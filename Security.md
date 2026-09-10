@@ -153,3 +153,18 @@ The following are in scope:
 ### Disclosure
 
 We follow coordinated disclosure. Once a fix is released, the vulnerability will be documented in the release notes. Credit will be given to the reporter unless they prefer to remain anonymous.
+
+## Signed agent updates (BBS 2.96.1, agent 2.96.1)
+
+The agent updates itself by downloading `bbs-agent.py` from the server. From agent 2.96.1 that download is installed only if it carries a valid signature from the project's signing key, so a server that has been broken into cannot push code to the clients it backs up.
+
+How it works:
+
+- The last line of `agent/bbs-agent.py` and `agent/bbs-agent-start.sh` is `# bbs-signature: v1 <base64>`, an Ed25519 signature over every byte before it. The public key is inside the agent (`AGENT_SIGNING_KEYS`) and in `agent/signing-key.pub`; the private key lives on the maintainer's machine only.
+- Before replacing itself, the agent verifies the signature and refuses the update if it is missing, malformed, or made with another key. It also refuses a version older than the one it runs, so a signed but superseded release cannot be replayed. The job fails with a message that says which check failed, and the running agent is left as it was.
+- Verification is done in plain Python with no libraries, so it works on every Python the agent supports. It takes about a quarter of a second.
+- Every commit that changes the agent is re-signed by a pre-commit hook, and a GitHub Action verifies the signature on every push, so an unsigned agent cannot reach a release.
+
+What it does not cover: a server that has been broken into can still send the client any job the agent knows how to run, including shell hooks and restores. Signing closes the update path only. Keep the server itself protected, and keep an offsite copy of your repositories that the server cannot delete.
+
+If you run a fork of the agent with your own changes, set `require_signed_updates = false` under `[agent]` in the client's `config.ini` (or `BBS_REQUIRE_SIGNED_UPDATES=0` for a containerised agent). The setting is on the client, so the server cannot change it. Better: sign your fork with your own key and add its public key to `AGENT_SIGNING_KEYS`.
