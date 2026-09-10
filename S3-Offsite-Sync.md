@@ -1,6 +1,27 @@
-# S3 Offsite Sync
+# Offsite Sync (S3, SSH hosts, local disks)
 
-The S3 Offsite Sync plugin mirrors BorgBackup repositories to S3-compatible object storage for disaster recovery, geographic redundancy, and long-term archival.
+The Offsite Sync plugin (called S3 Offsite Sync before BBS 2.96.0) copies BorgBackup repositories to another storage after each backup: an S3-compatible bucket, a host reachable over SSH, or a second disk on the server. It gives you a second copy for disaster recovery, geographic redundancy, and long-term archival.
+
+## Destinations other than S3 (BBS 2.96.0)
+
+An Offsite Sync configuration has a **Destination** setting with three choices:
+
+| Destination | What you pick | Where the copy lands |
+|---|---|---|
+| S3-compatible storage | Global S3 settings or custom credentials, as before | `bucket/<prefix>/<client>/<repo>/` |
+| SSH host (SFTP) | A Remote SSH storage from the Storage page | `<base path>/bbs-sync/<client>/<repo>/` |
+| Local disk | A storage location from the Storage page | `<location path>/bbs-sync/<client>/<repo>/` |
+
+**SSH hosts.** Any host that accepts SFTP works: rsync.net, a Hetzner Storage Box, or a Linux box of your own. Add it under Storage as a Remote SSH storage with its SSH key; borg does not need to be installed there for it to serve as a sync destination. BorgBase is borg-only and cannot be used. The transfer runs with rclone's SFTP backend; the private key is passed to rclone in its environment, never on the command line.
+
+**Local disks.** Register the second disk as a storage location first. Pick a different disk from the one the repository lives on, otherwise the copy shares the failure you are guarding against. The copy is a plain directory, owned by the repository's user, so it can be read with borg directly if the server is ever rebuilt.
+
+Everything else is the same for all three: the copy runs after each prune, the manifest is written beside it, the repository page shows each destination with its last sync time, **Restore from the offsite copy** works from any of them, orphaned copies are offered for restore on the client's Repos tab, and deleting a repository can delete its copies. A repository can have several destinations of different types.
+
+The **Path Prefix** field is an optional subfolder. It defaults to nothing for S3 and to `bbs-sync` for SSH and local destinations. **Bandwidth Limit** applies to all types.
+
+To move an existing configuration from S3 to another destination, edit it on the client's Plugins tab, change Destination, and save. The S3 copy stays where it is.
+
 
 ## Overview
 

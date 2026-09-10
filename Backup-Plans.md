@@ -169,6 +169,14 @@ A snapshot that cannot be taken fails the job. The agent never falls back to a l
 
 The snapshot tree is mounted under `/run/bbs-agent/` while the job runs. There is no setting for its location, snapshot size, or method; the agent picks the method per volume from the filesystem.
 
+### Priority
+
+*BBS 2.96.0, agent 2.96.0.*
+
+How much CPU and disk the backup may take from other work on the client. **Normal** runs borg as it always has. **Low** runs it under `nice 10` with the best-effort I/O class at its lowest level, so other processes win contention but the backup still moves when the machine is idle. **Idle** runs it under `nice 19` with the idle I/O class, so borg only gets CPU and disk when nothing else wants them; on a busy host an Idle backup can take much longer. The job's activity log says which priority applied.
+
+Linux and macOS agents honour it; macOS applies nice only, since it has no ionice. Windows agents ignore it. Prune and compact run on the server and are unaffected.
+
 ### Schedule Frequency
 
 Choose when backups should run automatically:

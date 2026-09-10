@@ -609,3 +609,9 @@ Include:
 - [[Server Backup and Restore]] - Recovery procedures
 - [[Updating BBS]] - Update process
 - [[Installation]] - Initial setup
+
+## Jobs fail with "Connection closed by remote host" after about two minutes, then succeed on retry
+
+OpenSSH 9.8 and newer penalise a source address for connections that close before authenticating and for sessions that outlive `LoginGraceTime`, and then refuse that address for up to ten minutes. A backup job opens two SSH sessions from the same address, so a busy client can trip it on a healthy server. The failed job runs about 124 seconds (the grace time plus connect time) and transfers nothing.
+
+The Docker image turns the penalty off for its own sshd, which serves nothing but key-authenticated agents, and logs sshd to `docker logs` with an `[sshd]` prefix (BBS 2.96.0). A bare-metal install shares the host's sshd, so BBS does not change it. If you see this pattern on Ubuntu 26.04 or another distribution with OpenSSH 9.8+, add a drop-in such as `/etc/ssh/sshd_config.d/bbs-agents.conf` with either `PerSourcePenaltyExemptList` listing your agents' addresses, or `PerSourcePenalties no`, then reload sshd.
