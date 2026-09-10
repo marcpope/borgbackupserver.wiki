@@ -126,6 +126,49 @@ Click the **Help** link next to the compression field for the full [borg compres
 - `lzma,6` gives the best compression ratio but is significantly slower
 - `auto,*` modes skip compression for already-compressed data (images, videos, archives), saving CPU time
 
+### Back up from a snapshot
+
+*BBS 2.95.0, agent 2.95.0 or newer.*
+
+With this option on, the agent takes a snapshot of every volume that holds one of the plan's directories, runs borg against the snapshot, and removes the snapshot when the job ends. Borg then sees the filesystem as it was at one instant, so files that are written to during the backup (databases, mail spools, VM images, log files) do not land half-written in the archive.
+
+**What it needs**
+
+- A Linux client with the agent running as root. The default agent install does. macOS and Windows agents cannot take snapshots.
+- The plan's directories on one of:
+
+| Volume type | How the snapshot is taken | Requirement |
+|---|---|---|
+| LVM logical volume | `lvcreate -s`, mounted read-only | Free space in the volume group: 10% of the volume, at least 512 MB, capped by what the group has free |
+| btrfs subvolume | read-only subvolume snapshot | `btrfs` tools installed |
+| ZFS dataset | `zfs snapshot`, read through `.zfs/snapshot` | `zfs` tools installed |
+
+The agent reports what its host can snapshot with its system information, on registration and every hour after that. On a client that can, the header shows a **Snapshots: LVM** badge (or BTRFS, ZFS, or several) and the checkbox in the plan editor is enabled. On a client that cannot, the checkbox is disabled and its tooltip says why, for example "LVM volume group vg0 has no free space for a snapshot". Agents older than 2.95.0 have not reported, so the checkbox stays disabled until the agent updates.
+
+**Checking an LVM host**
+
+Run `sudo vgs`. The `VFree` column is what the snapshot can use. Distribution installers often allocate the whole disk to one logical volume, which leaves nothing. To make room, shrink a logical volume that has spare space (for ext4, `lvresize --resizefs -L -20G vg0/home`), or add a disk to the volume group with `pvcreate` and `vgextend`. A few gigabytes is plenty for a nightly backup; the copy-on-write area only has to hold the blocks that change while borg runs. If it fills up, the kernel drops the snapshot and the job fails, so give busy volumes more.
+
+**Mixed hosts**
+
+A plan can span volumes the agent can snapshot and volumes it cannot, for example an LVM root and a plain ext4 `/boot`. The ones it cannot snapshot are backed up live, read-only, so the archive is still complete. The job's activity log says which volumes came from a snapshot and which were live:
+
+```
+LVM snapshot bbs-snap-1234-1 of / (5.0 GB for copy-on-write), mounted read-only
+/boot backed up live: ext4 on /dev/sda1 is not a snapshot-capable volume
+snapshots removed
+```
+
+**What ends up in the archive**
+
+Paths are stored the same as a live backup of the same directories: `/home/alice` from a snapshot is stored as `home/alice`, as it always was. The catalog, the file browser, and restores do not know or care whether an archive came from a snapshot. You can turn the option on for an existing plan and keep the same repository; deduplication carries on as before.
+
+**When something goes wrong**
+
+A snapshot that cannot be taken fails the job. The agent never falls back to a live backup of a volume it was supposed to snapshot, since a quiet fallback would defeat the point. Snapshots and mounts are removed when the job ends, including on failure, and the agent removes anything a crashed job left behind when it next starts. Nothing stays on the client between runs.
+
+The snapshot tree is mounted under `/run/bbs-agent/` while the job runs. There is no setting for its location, snapshot size, or method; the agent picks the method per volume from the filesystem.
+
 ### Schedule Frequency
 
 Choose when backups should run automatically:
@@ -319,8 +362,13 @@ When a backup job runs, the following sequence occurs:
   - Pre-backup shell hooks
 - Any errors in plugins cause the backup to fail immediately
 
+### 3a. Snapshot (optional)
+- If the plan has **Back up from a snapshot** on, the agent snapshots each volume behind the plan's directories and mounts the snapshots read-only under `/run/bbs-agent/`
+- Volumes that cannot be snapshotted are bind-mounted live; the activity log lists each one
+- A snapshot that fails stops the job here
+
 ### 4. Borg Create
-- Agent executes `borg create` with the configured directories and exclusions
+- Agent executes `borg create` with the configured directories and exclusions (from the snapshot tree when one was taken)
 - Borg reads all specified files, deduplicates data, compresses, encrypts, and transfers to the repository
 - Progress updates are sent to BBS every 10 seconds
 - Archive name format: `{hostname}-{timestamp}` (e.g., `webserver-2026-02-02T03:00:00`)
@@ -347,6 +395,7 @@ When a backup job runs, the following sequence occurs:
 - The client's "Last Backup" timestamp is updated
 
 ### 9. Cleanup
+- Snapshots are unmounted and removed
 - Temporary files (database dumps, etc.) are removed
 - SSH connections are closed
 - The agent returns to polling for new tasks
