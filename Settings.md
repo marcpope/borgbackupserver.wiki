@@ -47,6 +47,8 @@ Core system configuration options.
 
 **Note**: Requires valid SSL certificate. Use `--no-ssl` during installation for LAN-only deployments.
 
+**Behind a reverse proxy** (BBS 2.96.2): if a proxy or load balancer in front of BBS holds the public certificate and the one on the BBS server only covers the hop from the proxy, turn on **This certificate is not the one clients see** under Settings → SSL Certificate → Expiry warnings. BBS then stops warning about the local certificate expiring and clears any warning it already raised. If the BBS server holds no certificate at all, nothing needs turning on; the page already says that TLS is terminated elsewhere.
+
 ---
 
 ### SSH Port
