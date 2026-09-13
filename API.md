@@ -405,6 +405,15 @@ Enable or disable off-site S3 sync for a single repository. Global S3 credential
 
 ---
 
+
+#### Run an Offsite Sync Now — v2.96.5
+```
+POST /api/v1/repositories/{repo_id}/s3-sync/run
+{"plugin_config_id": 42}
+```
+
+Queues a copy of the repository to one of its attached Offsite Sync destinations without waiting for the next prune. Returns 202 with the job id, and a `note` when another job is on the repository and the sync will run after it. 409 when a sync to that destination is already queued or running, 404 when the destination is not attached. Requires the **manage_repos** permission on the client.
+
 #### Repository Maintenance — v2.78.0
 ```
 POST /api/v1/clients/{id}/repositories/{repo_id}/maintenance
