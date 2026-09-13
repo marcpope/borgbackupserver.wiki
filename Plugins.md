@@ -78,6 +78,9 @@ See [[Database-Backups]] for detailed PostgreSQL backup documentation.
 
 ### 3. Shell Script Hook (shell_hook)
 
+
+> **What a hook may run (agent 2.96.3).** The script field names a script of your own on the client, with optional arguments. It is not a command line: the agent refuses a hook whose program is a shell or interpreter (`/bin/sh -c …`, `python3`, `perl`), a system utility (`rm`, `find`, `curl`, `systemctl` and the like), or anything under a system binary directory such as `/bin`, `/usr/bin` or `/usr/lib`, after resolving symlinks. Put the commands inside a script in `/usr/local/bin`, `/etc/bbs-agent/hooks`, or a folder of your own, and point the hook at that. The server applies the same rules when the configuration is saved. To confine hooks to one directory on a client, set `hooks_dir = /etc/bbs-agent/hooks` under `[agent]` in the client's `config.ini`; that setting lives on the client and cannot be changed from the server.
+
 **Purpose**: Run custom shell scripts before and/or after backups
 
 **Use Cases**:
