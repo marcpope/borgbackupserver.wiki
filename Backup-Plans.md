@@ -197,15 +197,14 @@ Choose when backups should run automatically:
 - Best for most production backups
 
 #### Weekly
-- Runs once per week on a specified day and time
-- Choose day: Monday through Sunday
+- Runs on the days you pick, at one time of day
+- Click the day buttons (Sun through Sat) under **Days & Time** to turn days on or off. Any mix works, for example Mon to Fri for weekdays only, or Mon, Wed, Fri. At least one day stays selected.
 - Enter time in 24-hour format
-- Good for full system backups
+- The plan card shows the days and time, for example `Mon, Tue, Wed, Thu, Fri @ 03:00`
 
 #### Monthly
-- Runs once per month on a specified day and time
-- Choose day: 1-28 (days 29-31 are avoided to ensure the backup runs every month)
-- Enter time in 24-hour format
+- Runs on the chosen day of the month at one time of day
+- Day options: 1st of Month, 7th, 15th, 21st, 1st & 15th, 8th & 23rd, or Last Day of Month (which follows the month's length)
 - Useful for long-term archive snapshots
 
 **Note:** All times are in the server's timezone. Scheduled jobs are queued by the BBS scheduler (cron-driven), and the agent picks them up on its next poll cycle.
@@ -321,7 +320,7 @@ To use a template when creating a backup plan:
 
 To edit an existing backup plan:
 
-1. Navigate to the client detail page → Schedules tab
+1. Navigate to the client detail page and go to the **Plans** tab
 2. Click **Edit** next to the plan
 3. Modify any settings
 4. Click **Save Changes**
@@ -332,7 +331,7 @@ Changes to the schedule frequency or retention policy take effect immediately. T
 
 You can temporarily disable a backup plan's schedule without deleting the plan:
 
-1. Navigate to the client detail page → Schedules tab
+1. Navigate to the client detail page and go to the **Plans** tab
 2. Click the **toggle switch** next to the plan name
 3. When disabled, automatic backups will not run, but you can still trigger manual backups
 
@@ -345,12 +344,53 @@ This is useful for:
 
 To trigger an immediate backup regardless of the schedule:
 
-1. Navigate to the client detail page → Schedules tab
-2. Click **Run Now** next to the plan
+1. Open the client detail page and go to the **Plans** tab
+2. Open the plan's menu (three dots) and choose **Run Now**
 3. The backup is queued immediately
 4. The agent picks up the job on its next poll cycle (typically within 30 seconds)
 
 Manual backups follow the same configuration as scheduled backups (same directories, exclusions, retention policy, etc.).
+
+## Dry Runs
+
+A dry run shows what a plan would back up without backing anything up. The agent runs the plan's `borg create` command with `--dry-run`: borg walks the plan's directories and applies its exclusions, but writes nothing to the repository and creates no archive. Use it to test exclusion patterns before the next real backup.
+
+Plugins do not run during a dry run, so there are no database dumps and no shell hooks. If the plan has **Back up from a snapshot** on, the dry run takes the snapshot the same way a backup does.
+
+### Starting a Dry Run
+
+1. Navigate to the client detail page and go to the **Plans** tab
+2. Open the plan's menu (the three dots on the plan card) and click **Dry Run**
+3. BBS queues a **Dry run** job and opens its job page
+
+Starting a dry run needs the Trigger Backup permission on the client. It is refused while the plan already has a job queued or running.
+
+### Reading the Results
+
+When the job finishes, the job page has a **Dry Run Results** card with:
+
+- How many items would be backed up, and their size on disk before compression and deduplication
+- How many items the exclusion patterns removed
+- **Excluded items** and **Items that would be backed up**: click either to expand the first 200 paths of each list
+
+Directories are not counted, only the files and other entries inside them. The size comes from the files on the client, since borg reads no file contents in a dry run. Expect the real archive to be smaller after compression and deduplication.
+
+### The Full List
+
+*BBS 2.98.6, agent 2.98.6 or newer.*
+
+The card also has a **Download full list** button with the file size. The download is a text file with one line per entry:
+
+```
+included /etc/hosts
+excluded /var/www/site/node_modules
+```
+
+Backslashes and line breaks inside a path are written as `\\` and `\n`, so every entry stays on one line.
+
+The list is kept for one day; the card shows **Kept until** with the time it expires. After that the card says the list is no longer available. **Delete list** removes it sooner and needs the Trigger Backup permission. The API has the same two actions: `GET` and `DELETE /api/v1/queue/{id}/dry-run-log`.
+
+Agents older than 2.98.6 report the counts and the first 200 paths only, with no size and no full list.
 
 ## What Happens During a Backup
 

@@ -80,6 +80,8 @@ Agents stay current with the latest security patches through managed updates:
 
 - **Agent updates** — new agent versions are deployed from the web interface (single or bulk) with automatic validation and rollback
 - **Borg updates** — Borg binary versions are managed centrally and can be updated individually or in bulk
+- **Verified Borg downloads** (BBS 2.98.6 and later): before the server installs a Borg binary, it checks the download against the SHA-256 digest GitHub publishes for it, and against the Borg project's signature where the release has one. Builds hosted on the BBS server need a valid signature from the BBS release key. Borg 1.4.1 and older cannot be installed this way, because GitHub publishes no digest for them.
+- **Signed agent updates:** an agent installs an update only if it carries a valid signature from the project's key. See [Signed agent updates](#signed-agent-updates-bbs-2961-agent-2961) below.
 - **Server updates** — BBS checks for new releases daily and can be upgraded from the web UI or CLI
 
 See [[Updating-BBS]] for update procedures.
@@ -95,9 +97,23 @@ BBS protects against data loss at multiple levels:
 
 See [[Server-Backup-and-Restore]] and [[S3-Offsite-Sync]] for configuration details.
 
+## Notes for Administrators
+
+- **Docker: set a real email on the admin account.** The default admin on a Docker install has the placeholder address `admin@localhost.invalid`, which cannot receive mail. Installs that still had `admin@borgbackupserver.com` were moved to it in BBS 2.98.5. Password reset does not send links to placeholder addresses, so until you set a real address in your profile, password resets and email notifications will not reach you.
+- **Remote SSH hosts are admin-only.** Only admins can add or edit a Remote SSH host, or place a repository on one, because the host's key is shared by every repository on it. Host, user and Remote Borg Path are checked when saved and again before each use.
+- **Offsite sync to an SSH host or a storage location is admin-only.** Other users can set up S3 destinations only.
+
+See [[Remote Storage]] and [[S3 Offsite Sync]].
+
 ## Vulnerability Scanning
 
-The BBS codebase is regularly scanned for security vulnerabilities using static analysis and dependency auditing tools including Composer audit, PHPStan, and manual code review.
+Every push to `main` and every pull request runs an automated security scan in GitHub Actions. It also runs weekly, to catch new advisories for dependencies that have not changed.
+
+- `composer audit` checks the PHP dependencies for known vulnerabilities.
+- gitleaks checks the repository history for committed secrets.
+- Semgrep runs static analysis on the PHP, JavaScript and Python code.
+
+A failed `composer audit` or gitleaks check fails the build. Semgrep findings are reviewed by the maintainer. A separate check verifies the agent's signature on every push.
 
 ## Security Architecture Summary
 
@@ -112,7 +128,7 @@ The BBS codebase is regularly scanned for security vulnerabilities using static 
 | **Database** | Parameterized queries, no raw SQL, emulated prepares disabled |
 | **Access Control** | Role-based (admin/user) + per-agent permissions |
 | **Offsite** | S3 sync with disaster recovery and orphaned repo detection |
-| **Updates** | Centrally managed agent + Borg updates from web UI |
+| **Updates** | Centrally managed agent + Borg updates from web UI; agent updates signed, Borg downloads verified |
 
 ## Reporting a Vulnerability
 
@@ -120,8 +136,8 @@ If you discover a security vulnerability in Borg Backup Server, **please do not 
 
 Instead, report it privately:
 
-- **Email:** marcpope@me.com
-- **Subject line:** `[BBS Security] <brief description>`
+- **GitHub Security Advisories** (preferred): use [Report a vulnerability](https://github.com/marcpope/borgbackupserver/security/advisories/new) on the repository.
+- **Email:** marcpope@me.com, subject line `[BBS Security] <brief description>`
 
 Please include:
 
@@ -130,7 +146,7 @@ Please include:
 - Potential impact
 - Suggested fix (if you have one)
 
-You should receive an acknowledgment within 48 hours.
+You should receive an acknowledgment within 72 hours. Security fixes go into the latest release only, so keep your server up to date.
 
 ### Scope
 
@@ -152,7 +168,7 @@ The following are in scope:
 
 ### Disclosure
 
-We follow coordinated disclosure. Once a fix is released, the vulnerability will be documented in the release notes. Credit will be given to the reporter unless they prefer to remain anonymous.
+We follow coordinated disclosure. The fix ships in a release first. The advisory is then published on the repository, and the release notes name it (for example `GHSA-6423-m3jr-236x`). The reporter is credited in both unless they prefer to remain anonymous.
 
 ## Signed agent updates (BBS 2.96.1, agent 2.96.1)
 

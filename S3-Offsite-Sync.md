@@ -20,6 +20,16 @@ Everything else is the same for all three: the copy runs after each prune, the m
 
 The **Path Prefix** field is an optional subfolder. It defaults to nothing for S3 and to `bbs-sync` for SSH and local destinations. **Bandwidth Limit** applies to all types.
 
+Path prefix rules (BBS 2.98.4 and later):
+
+- Folder names may use letters, digits, `.`, `_` and `-`, with `/` between folders. 200 characters at most.
+- A folder can't be `.` or `..`, and the prefix can't contain empty folders (`a//b`).
+- On a storage location (local disk), the prefix can't start with a number. Client folders there are named by number.
+
+A config that breaks a rule can't be saved. A config saved before these rules existed fails at sync time with the same message until you edit it.
+
+Only admins can create or edit a configuration whose destination is an SSH host or a storage location. Other users can use S3 destinations.
+
 To move an existing configuration from S3 to another destination, edit it on the client's Plugins tab, change Destination, and save. The S3 copy stays where it is.
 
 
@@ -42,10 +52,24 @@ To move an existing configuration from S3 to another destination, edit it on the
 ### Automatic Sync After Prune
 
 1. A backup plan's prune job completes successfully
-2. BBS automatically queues an `s3_sync` job for that repository
-3. The agent runs `rclone sync` to mirror the repository to S3
+2. BBS automatically queues an Offsite sync job for that repository
+3. The BBS server runs `rclone sync` to mirror the repository to the destination
 4. Only changed files are transferred (incremental sync)
-5. Old files removed from the repository during pruning are also removed from S3
+5. Old files removed from the repository during pruning are also removed from the destination
+
+### Sync Now
+
+Each destination in the **Offsite Copies** card on the repository page has a **Sync now** button. It queues a sync to that destination right away, without waiting for the next backup. Use it after attaching a new destination to make the first copy.
+
+- If a backup or another job is already running on the repository, the sync waits until it finishes, so the copy is taken from a settled repository. The confirmation message says so.
+- If a sync to the same destination is already queued or running, BBS says so and does not queue a second one.
+- Read-only copies and Remote SSH repositories have no Sync now button. See [Restoring Repositories from an Offsite Copy](#restoring-repositories-from-an-offsite-copy).
+
+The API equivalent is `POST /api/v1/repositories/{id}/s3-sync/run` with `plugin_config_id` in the body.
+
+### Concurrent Syncs
+
+**Max Concurrent Offsite Syncs** under Settings → General limits how many offsite syncs and offsite restores run at once across all repositories. The default is 4; 0 means no limit. Syncs above the limit wait in the queue. Backups, prunes and other jobs are not held up behind them. See [[Settings]].
 
 ### Sync Behavior
 
@@ -83,13 +107,13 @@ Use one set of S3 credentials for all clients and backup plans.
 **Best For**: Single organization, all backups in one S3 bucket
 
 **Setup**:
-1. Navigate to **Settings** → **Offsite Storage** tab
+1. Navigate to **Storage** → **Global S3 Settings** (the **Settings** item in the S3 Offsite Sync card's menu)
 2. Fill in global S3 settings (see configuration section below)
 3. Click **Test Connection** to verify
 4. Save settings
 5. Enable S3 sync on individual backup plans (no additional config needed)
 
-![Settings → Offsite Storage tab with S3 configuration form](img/storage.jpg)
+![Global S3 Settings form on the Storage page](img/storage.jpg)
 
 ### Method B: Named S3 Plugin Configs (Recommended for Multi-Tenant)
 
@@ -219,7 +243,7 @@ Create an S3 access key with appropriate permissions:
 
 ### Step 3: Configure BBS
 
-1. Navigate to **Settings** → **Offsite Storage**
+1. Navigate to **Storage** → **Global S3 Settings**
 2. Fill in the form:
    - **S3 Endpoint**: `s3.wasabisys.com`
    - **Region**: `us-east-1`
@@ -248,7 +272,7 @@ BBS can also sync its own server backups (created by `bin/bbs-backup`) to S3 for
 
 ### Enabling Server Backup Sync
 
-1. Navigate to **Settings** → **Offsite Storage**
+1. Navigate to **Storage** → **Global S3 Settings**
 2. Configure global S3 settings (required)
 3. Check **Sync server backups to S3**
 4. Save
@@ -277,16 +301,16 @@ To restore BBS after complete server loss:
 
 See [[Server-Backup-and-Restore]] for detailed recovery procedures.
 
-## Restoring Repositories from S3
+## Restoring Repositories from an Offsite Copy
 
-BBS can restore Borg repositories directly from S3 storage when local data is lost, corrupted, or when you need to create a copy of an existing repository.
+BBS can restore Borg repositories from any offsite destination (S3, SSH host or local disk) when local data is lost or corrupted, or when you need a separate copy of an existing repository.
 
 ### Repository Restore Options
 
 From the **Repository Detail Page**, you have two restore options:
 
 #### Replace Mode
-Overwrites the local repository with data from S3.
+Overwrites the existing local repository with the offsite copy.
 
 **Use When**:
 - Local repository is corrupted or damaged
@@ -300,31 +324,45 @@ Overwrites the local repository with data from S3.
 4. Repository is ready to use
 
 #### Copy Mode
-Creates a **new repository** populated with data from S3.
+Creates a **new, read-only repository** from the offsite copy. The original repository is not touched.
 
 **Use When**:
 - Testing restore procedures without affecting the original
-- Creating a standby copy on a different server
-- Migrating backups to a new location
-- Verifying S3 backup integrity
+- Checking that the offsite copy is complete and readable
+- Getting files out of the offsite copy while the original stays in use
 
 **How It Works**:
-1. Creates a new repository record with a custom name (default: `{original}-copy`)
-2. Creates the repository directory structure
-3. Downloads repository data from S3
-4. Imports manifest to populate file catalog
-5. New repository appears alongside the original
+1. Creates a new repository with the name you give (default: `{original}-copy`), on the same storage location as the original
+2. Downloads the repository data from the offsite copy
+3. Imports the manifest to populate the file catalog
+4. Gives the copy its own borg repository ID, so borg does not mistake it for the original
+5. Rebuilds the copy's folder index and refreshes its size, so the file browser and size figures match its contents
 
-### Performing an S3 Restore
+A copy is read-only. It shares the original's encryption key, so BBS never writes to it. The repository page shows a **Read-only copy** badge.
+
+| Works on a copy | Refused on a copy |
+|---|---|
+| Browsing archives and files | Backups and backup plans |
+| Restoring files | Prune, compact and repair |
+| Downloading archives | Deleting or locking archives |
+| Repository check | Offsite sync (the Offsite Copies card is hidden) |
+
+Refused actions fail at once with a message saying the repository is a read-only copy. Delete a copy you no longer need from the **Danger Zone** on its repository page. The API returns `read_only` on repositories.
+
+Copies made before BBS 2.98.1 shared the original's borg ID; they are given their own ID and made read-only automatically.
+
+### Performing a Restore
 
 1. Navigate to **Clients** → Select a client
 2. Click on the repository you want to restore
-3. Scroll to the **S3 Offsite** section
-4. Choose your restore mode:
-   - **Replace**: Click "Restore (Replace)" and confirm
-   - **Copy**: Enter a name for the new repository, click "Restore (Copy)"
-5. The restore job is queued and runs via the scheduler
-6. Monitor progress on the **Queue** page
+3. In the **Offsite Copies** card, find **Restore from the offsite copy**
+4. If the repository has more than one destination, pick one under **Restore from destination**
+5. Choose your restore mode:
+   - **Replace**: Click **Restore (replace)** and confirm
+   - **Copy**: Enter a name in the **New repo name** field and click **Restore (copy)**
+6. The restore job is queued and runs on the server
+
+Both buttons are disabled while another job runs on the repository. Monitor progress on the **Queue** page.
 
 ### The Manifest System
 
@@ -342,7 +380,7 @@ BBS uses a **manifest file** (`.bbs-manifest.json`) to enable fast recovery of f
 1. **During S3 Sync**: After each successful sync, BBS uploads a manifest alongside the repository data
 2. **During S3 Restore**: BBS downloads the manifest first
 3. **Fast Catalog Recovery**: If a manifest exists, the file catalog is populated instantly from manifest data
-4. **Fallback**: If no manifest exists (legacy backups or external repositories), BBS queues a `catalog_sync` job to rebuild the catalog by reading from borg directly
+4. **Fallback**: If no manifest exists (legacy backups or external repositories), or the repository has more than 250,000 catalog entries (too many to carry in the manifest), BBS queues a catalog sync job that rebuilds the catalog by reading from borg directly
 
 #### Benefits
 
@@ -384,12 +422,12 @@ BBS uses a **manifest file** (`.bbs-manifest.json`) to enable fast recovery of f
 
 ### Restore Job Monitoring
 
-S3 restore jobs appear on the **Queue** page with type `s3_restore`.
+Restore jobs appear on the **Queue** page as **Offsite restore**. They count toward **Max Concurrent Offsite Syncs**.
 
 #### Progress Indicators
 
 - **Queued**: Waiting for scheduler to pick up
-- **Running**: Actively downloading from S3
+- **Running**: Actively downloading from the destination
 - **Completed**: Restore finished successfully
 - **Failed**: Error occurred (check error log)
 
@@ -435,34 +473,27 @@ Complete workflow to recover from total server loss:
 - **Document Credentials**: Keep S3 credentials accessible (but secure) for disaster recovery scenarios
 - **Copy Mode First**: When unsure, use Copy mode to avoid overwriting potentially recoverable local data
 
-## Monitoring S3 Sync Jobs
+## Monitoring Sync Jobs
 
 ### Viewing Sync Jobs in Queue
 
 1. Navigate to **Queue**
-2. Look for job type `s3_sync`
+2. Look for job type **Offsite sync**
 3. Click on a job to view details
 
-![Queue page showing s3_sync job](img/queue.jpg)
+![Queue page showing an offsite sync job](img/queue.jpg)
 
-### Job Details
+### Progress
 
-The s3_sync job detail page shows:
-- **Status**: queued, running, completed, failed
-- **Progress**: percentage complete, bytes transferred
-- **Duration**: elapsed time
-- **Bandwidth**: current transfer speed
-- **Error Log**: rclone output, error messages
+A running sync reports progress every five seconds, read from rclone's stats line:
 
-### Common Status Messages
+- The **Queue** page shows a progress bar with the percentage done.
+- The job page shows bytes transferred out of the total, and files transferred out of the files queued.
+- `/api/v1/queue` returns the same figures as `bytes_processed`, `bytes_total`, `files_processed` and `files_total`, plus rclone's latest stats line in `status_message`, which carries the transfer rate and the ETA (for example `521.469 MiB / 1.196 GiB, 43%, 9.185 MiB/s, ETA 1m15s`).
 
-| Message | Meaning |
-|---------|---------|
-| Transferred: 1.5 GB / 10 GB (15%) | Upload progress |
-| Bandwidth limit: 10M | Speed limit applied |
-| Deleted 3 files | Pruned files removed from S3 |
-| Completed successfully | Sync finished |
-| Error: Access Denied | S3 credentials invalid |
+The total and the ETA are rough while rclone is still listing the repository, and settle once the listing is done.
+
+The job page also shows status, duration and the error log with rclone's output.
 
 ## Bandwidth Limiting
 
@@ -647,7 +678,7 @@ This is configured in your S3 provider's web console, not in BBS.
 - **First Sync**: Initial sync is slow (uploads entire repo). Run during off-hours.
 - **Incremental Syncs**: Subsequent syncs are fast (only changes uploaded)
 - **Bandwidth Limits**: Set reasonable limits to avoid network saturation
-- **Concurrent Jobs**: Multiple syncs run in parallel (up to max concurrent jobs limit)
+- **Concurrent Jobs**: Multiple syncs run in parallel, up to **Max Concurrent Offsite Syncs** in Settings → General (default 4)
 
 ### Cost Management
 
@@ -658,7 +689,7 @@ This is configured in your S3 provider's web console, not in BBS.
 
 ### Reliability
 
-- **Monitor Sync Jobs**: Check Queue regularly for failed s3_sync jobs
+- **Monitor Sync Jobs**: Check Queue regularly for failed Offsite sync jobs
 - **Test Restores**: Periodically verify you can restore from S3 (download and extract)
 - **Alerts**: Enable notifications for failed sync jobs
 - **Redundancy**: Consider multiple S3 regions or providers for critical data
@@ -674,6 +705,6 @@ This is configured in your S3 provider's web console, not in BBS.
 
 - [[Plugins]] — Overview of all BBS plugins
 - [[Queue-and-Jobs]] — Monitoring S3 sync jobs
-- [[Settings]] — Configuring global S3 settings
+- [[Settings]] — Max Concurrent Offsite Syncs
 - [[Server-Backup-and-Restore]] — Complete disaster recovery procedures
 - [[Troubleshooting]] — General BBS troubleshooting

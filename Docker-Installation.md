@@ -60,6 +60,10 @@ Look for the credentials block:
 
 Open your server's URL and log in.
 
+If you set `ADMIN_PASS` in `.env`, the logs don't print this block. Log in as `admin` with that password.
+
+The default admin account's email is a placeholder, `admin@localhost.invalid`, which can't receive mail. BBS doesn't send password reset links to it. After your first login, open **Profile** and set a real email address so password resets and notifications reach you.
+
 ### Docker Desktop (Without Compose)
 
 If you pull the image directly from Docker Desktop without using `docker-compose.yml`, a **first-run setup modal** appears on your first admin login. It prompts you to enter your server hostname, web port, and SSH port so agents can connect. Set these to match the port mappings you configured when creating the container.
@@ -282,7 +286,7 @@ The application code and all dependencies are baked into the Docker image at bui
 3. **Starts ClickHouse** — catalog engine for file-level search (optional, skipped if not available)
 4. **Creates `.env` configuration** — auto-generated on first run, persisted on the data volume
 5. **Imports database schema** — on fresh installs only
-6. **Runs migrations** — applies any pending database migrations
+6. **Runs migrations** — applies any pending database migrations. BBS records each migration it applies, so each one runs once.
 7. **Recreates SSH users** — restores client SSH users from the database and persistent volume
 8. **Starts SSH server** — for agent borg connections
 9. **Starts cron scheduler** — runs the backup job queue every minute
@@ -477,13 +481,13 @@ ssh -p 2222 bbs-testclient@your-server-ip
 
 ### Database Issues After Update
 
-Migrations run automatically on container start. If you encounter errors:
+Migrations run automatically on container start, and each migration is applied once. A migration that fails is not recorded and is retried on the next start; the container logs show `MIGRATION FAILED` with the statement that could not be applied. To run the migration runner by hand and see its output:
 
 ```bash
-docker compose exec bbs bash
-cd /var/www/bbs
-for f in migrations/*.sql; do mysql -u bbs -pbbs bbs < "$f" 2>/dev/null; done
+docker compose exec -u www-data bbs php /var/www/bbs/migrate.php
 ```
+
+Don't feed the files in `migrations/` to `mysql` yourself. That re-applies migrations that already ran.
 
 ### NFS Permission Denied
 

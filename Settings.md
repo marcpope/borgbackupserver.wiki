@@ -6,14 +6,20 @@ The Settings page provides centralized configuration for all BBS system-wide opt
 
 Settings are organized into tabs:
 
-1. **General** — Core system settings
-2. **Email Settings** — SMTP configuration and email notification toggles
-3. **Push Notifications** — Push alerts via Discord, Slack, Telegram, Pushover, and 100+ services
-4. **Templates** — Reusable backup templates
-5. **Remote Storage** — Remote SSH host configurations (rsync.net, BorgBase, Hetzner, etc.)
-6. **S3 Backups** — S3 sync global configuration
-7. **Update** — BBS and agent version management
-8. **Borg Version** — Borg binary version control
+1. **General**: core system settings
+2. **Agent**: how clients check in, how their backups are watched, and what happens when one drops out
+3. **Email Settings**: outgoing mail (SMTP)
+4. **Apprise**: push alerts via Discord, Slack, Telegram, Pushover, and 100+ services
+5. **Push Service**: alerts to the BBS Manager mobile app
+6. **Profiles**: starting settings for each kind of client machine
+7. **Templates**: reusable backup templates
+8. **Authentication**: sign-in through an external OpenID Connect identity provider
+9. **Branding**: your own logos
+10. **SSL Certificate**: the certificate this server presents, and its expiry warnings
+11. **API**: API tokens and monitoring access
+12. **Updates**: BBS and agent version management (**Software Updates**) and borg versions (**Borg Clients**)
+
+Remote SSH hosts and the global S3 settings are on the **Storage** page, not in Settings. See [[Remote-Storage]] and [[S3-Offsite-Sync]].
 
 ![Settings page showing all tabs](img/settings-general.jpg)
 
@@ -23,15 +29,17 @@ Settings are organized into tabs:
 
 Core system configuration options.
 
-### Server Hostname
+### Server Host / IP
 
-**Setting**: Fully qualified domain name or IP address of the BBS server
+**Setting**: The address clients use to reach this server, with a protocol selector (`https://` or `http://`) beside it
 
-**Example**: `bbs.example.com` or `192.168.1.100`
+**Example**: `bbs.example.com`, `bbs.example.com:8443` or `192.168.1.100`
 
-**Usage**: Used in agent configuration, email links, and API endpoints
+**Format** (BBS 2.98.5 and later): a hostname or IP address, optionally followed by `:port`. Pick the protocol in the selector; don't type `http://` or `https://` in the field, and don't add a path. Anything else is refused with "Server host must be a hostname or IP address, optionally with :port, and no http:// or path." The per-client host override follows the same rule.
 
-**Important**: Change this if you move BBS to a different domain or IP
+**Usage**: Used in agent configuration, repository paths, email links, and API endpoints
+
+**Important**: Change this if you move BBS to a different domain or IP. Changing it rewrites the repository paths of every client without a host override.
 
 ---
 
@@ -80,11 +88,11 @@ Core system configuration options.
 
 ### Max Concurrent Jobs
 
-**Setting**: Maximum number of jobs that can run simultaneously
+**Setting**: Maximum number of jobs that can run simultaneously across all clients
 
 **Default**: `4`
 
-**Range**: 1-50
+**Range**: 1-20
 
 **Considerations**:
 - **Low values (1-2)**: Prevents resource exhaustion on small servers
@@ -95,6 +103,22 @@ Core system configuration options.
 - Jobs beyond this limit remain in `queued` state
 - Each agent runs one job at a time (jobs don't stack on the same agent)
 - Higher limits increase server load (CPU, RAM, network, disk I/O)
+
+---
+
+### Max Concurrent Offsite Syncs
+
+**Setting**: How many offsite syncs and offsite restores may run at once across all repositories
+
+**Default**: `4`
+
+**Range**: 0-50. `0` means no limit.
+
+**Behavior**:
+- Syncs and restores above the limit wait in the queue until one finishes
+- Backups, prunes and other jobs are never held up behind waiting syncs
+
+See [[S3-Offsite-Sync]].
 
 ---
 
@@ -345,6 +369,52 @@ When creating or editing a backup plan:
 
 ---
 
+## API Tab
+
+API tokens for automated access, and access control for the monitoring endpoints.
+
+### Tokens
+
+Create a token under **Create Token** with a **Token Name** and a **Type**:
+
+| Type | Access |
+|------|--------|
+| **Full access (admin)** | The whole API. Treat it like a password. |
+| **Monitoring (read-only)** | `/api/v1/metrics`, `/api/v1/health` and `/metrics` only. It can't change anything, whatever account created it. |
+
+**Display Secrets** lets a full-access token return repository passphrases and S3 credentials in API responses. Leave it off unless you need it.
+
+### Monitoring
+
+The **Monitoring** section lets a monitoring system such as Prometheus read the monitoring endpoints without an admin token (BBS 2.97.0 and later):
+
+- `/api/v1/metrics`: JSON snapshot of clients, queue, plans, job totals and repository sizes
+- `/api/v1/health`: database, scheduler, storage and other checks; answers 503 when a check is critical
+- `/metrics`: the same data as `/api/v1/metrics`, in Prometheus format
+
+| Setting | Description | Default |
+|---------|-------------|---------|
+| **Allow monitoring access** | Turns address-based monitoring access on | Off |
+| **Allowed ranges** | One row per address or CIDR range, each with a **Token required** box and a **Note** | None |
+| **Trusted proxies** | Proxies whose `X-Forwarded-For` header is believed (last hop only) | None |
+| **Scrape rate limit** | Requests per minute per calling address | 12 |
+| **Metrics cache** | Seconds a rendered snapshot is reused; 0 disables the cache | 30 |
+
+Click **Save monitoring access** to apply.
+
+**How access is decided with monitoring on**:
+- A caller must come from an address in **Allowed ranges**. Others get a 403 that names the address BBS saw.
+- The most specific matching range wins, so a narrow exception beats a wide range around it.
+- Where **Token required** is ticked, the caller must also send `Authorization: Bearer <token>` with a monitoring token or an admin's token. Without the tick, no token is needed from that range.
+- A range reachable from everywhere (such as `0.0.0.0/0`) must keep **Token required** ticked.
+- Host bits are cleared on save, so `10.0.0.5/27` is stored as `10.0.0.0/27`.
+- Behind a reverse proxy, every request arrives from the proxy. List the proxy under **Trusted proxies** so the ranges match the real caller. Leave it empty when BBS is reached directly.
+- An admin's full-access token still works on `/api/v1/metrics` and `/api/v1/health` from any address.
+
+**With monitoring off** (the default), `/api/v1/metrics` and `/api/v1/health` take an admin token from any address, and `/metrics` answers 404.
+
+---
+
 ## Updates Tab
 
 Manage BBS server and agent software updates.
@@ -412,52 +482,40 @@ See [[Updating-BBS]] for detailed update procedures.
 
 ---
 
-## Borg Versions Tab
+## Borg Versions (Updates → Borg Clients)
 
-Manage Borg binary versions across all agents.
+Manage the borg version on the BBS server and on all clients. Open **Settings** → **Updates** → **Borg Clients**.
 
-### Available Borg Versions
+### Borg Version Updater
 
-Displays a list of Borg versions that can be installed on agents:
+The **Server Borg** line shows the borg version installed on the BBS server, and whether it came from the official or the server-hosted binaries. **Update Server** installs borg on the server from the source chosen below.
 
-- **Version**: Borg version number (e.g., 1.2.4, 1.4.0)
-- **Release Date**: When this version was released
-- **Agents Using**: Count of agents running this version
-- **Actions**: Set as target version
+Choose where binaries come from:
 
-### Syncing Available Versions
+| Option | Description |
+|--------|-------------|
+| **Use Official Binaries** | Download the newest compatible borg release from GitHub for each client and for the server. Clients on different operating systems may end up on different borg versions. |
+| **Use Server Binaries** | Use the builds hosted by BBS, signed by the BBS authors. They work on older operating systems that can't run the official binaries. Pick the version under **Select Version**. |
 
-BBS can fetch the latest Borg releases from GitHub:
+Tick **Enable auto-updates (check daily)** to update automatically, then click **Save Settings**. In official mode, **Sync from GitHub** fetches the current list of borg releases.
 
-1. Click **Sync Borg Versions** button
-2. BBS queries `borgbackup/borg` GitHub Releases API
-3. New versions are added to the list
-4. Existing versions are updated
+### Updating Borg on Clients
 
-**Frequency**: Manual (run when you want to upgrade Borg)
+The **Client Borg Versions** card lists each client with its OS, glibc and borg version.
 
-### Setting Target Borg Version
+- **Update All** updates the server and queues a borg update for every compatible client
+- The button on a client's row updates that client only
+- In server-binaries mode, a client with no server binary for its platform can't be updated from here; its current borg keeps working
 
-Choose which Borg version agents should use:
+### Verification of Server Updates
 
-1. Find the desired version in the list
-2. Click **Set as Target**
-3. Target version is highlighted in green
-4. New agents will install this version automatically
-5. Existing agents can be bulk-updated to this version
+The BBS server checks every borg binary before installing it, and nothing is run until it passes (BBS 2.98.6 and later):
 
-### Updating Borg on Agents
+- **Official releases** are downloaded from `github.com/borgbackup/borg` only. The download must match the SHA-256 digest GitHub publishes for that release file. Where the release also has a borg project signature (`.asc`), the signature must verify too.
+- **Server-hosted builds** must carry a valid signature from the BBS release key.
+- **Versions without a published digest** can't be installed on the server. GitHub publishes no digest for borg 1.4.1 and older, so updating the server to those versions is refused with "GitHub did not provide a SHA-256 digest for this borg release, so it cannot be verified".
 
-**Bulk Update**:
-1. Set target version
-2. Click **Update Borg on All Agents**
-3. BBS queues `update_borg` jobs for all agents
-4. Agents download/install the target Borg version
-5. Monitor progress in Queue
-
-**Single Agent Update**:
-- Go to client detail page
-- Click **Update Borg** button
+After the checks pass, the server runs the new binary and confirms it reports the expected version before replacing `/usr/local/bin/borg`. The previous binary is kept as `/usr/local/bin/borg.bak`.
 
 ### Installation Methods
 
@@ -479,44 +537,17 @@ Agents install Borg using one of two methods:
 
 ---
 
-## Remote Storage Tab
+## Remote SSH Hosts
 
-Configure remote SSH hosts for creating borg repositories on external servers like rsync.net, BorgBase, and Hetzner Storage Box.
+Remote SSH hosts (rsync.net, BorgBase, Hetzner Storage Box and your own servers) are managed on the **Storage** page, in the **Remote Storage (SSH)** card, not in Settings. Click **Add SSH Host** to add one. Each host can be used by multiple repositories across different clients.
 
-### Remote SSH Hosts
-
-This tab displays a list of configured remote SSH host configurations. Each host can be used by multiple repositories across different clients.
-
-### Adding a Host
-
-1. Click **Add Host**
-2. Optionally select a **Provider Preset** (rsync.net, BorgBase, Hetzner) to auto-fill common settings
-3. Fill in:
-   - **Name**: Descriptive name (e.g., "rsync.net Production")
-   - **Host**: Hostname or IP address
-   - **Port**: SSH port (default 22, Hetzner uses 23)
-   - **Username**: SSH username
-   - **Base Path**: Base directory on the remote host (default `./`)
-   - **SSH Private Key**: PEM-format private key (encrypted at rest)
-   - **Remote Borg Path**: Custom borg binary name (e.g., `borg1` for rsync.net)
-4. Click **Add Host**
-
-### Testing Connection
-
-Click the **plug icon** on any host card to test connectivity. BBS will SSH to the host and run `borg --version`, reporting the borg version found or any connection errors.
-
-### Managing Hosts
-
-- **Edit**: Click the pencil icon to modify settings. Leave the SSH key field blank to keep the existing key.
-- **Delete**: Click the trash icon. Deletion is blocked if any repositories reference this host.
-
-See [[Remote Storage]] for full setup guide, provider-specific instructions, and troubleshooting.
+Host, Username and Remote Borg Path are validated when a host is saved and again before every use. See [[Remote-Storage]] for the field rules, the setup guide, provider-specific instructions, and troubleshooting.
 
 ---
 
-## Offsite Storage Tab
+## Global S3 Settings
 
-Configure global S3-compatible storage for offsite repository sync.
+The global S3-compatible storage settings for offsite repository sync are on the **Storage** page, not in Settings. In the **S3 Offsite Sync** card, click **Configure it** the first time, or **Settings** in the card's menu afterwards, to open **Global S3 Settings**.
 
 ![Offsite Storage tab with S3 configuration form](img/storage.jpg)
 

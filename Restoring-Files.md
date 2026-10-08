@@ -26,6 +26,14 @@ The restore interface lists all backup archives across all repositories for the 
 
 Archives are sorted by date, with the most recent backups at the top.
 
+### Choosing a Repository
+
+When a client has archives in more than one repository, the Restore tab shows a **Repository** dropdown above the other controls. Each entry shows the repository name and its archive count, with the repository that has the newest archive first. The archive list shows only the selected repository's archives. Clients with a single repository don't see the dropdown.
+
+### Restoring from a Read-Only Copy
+
+A repository restored as a copy from an offsite sync (see [[S3 Offsite Sync]]) is marked **Read-only copy**. It shows on the Restore tab like any other repository: you can browse its archives, restore files to the client and download them. It can't be backed up to, pruned or synced, and archive delete, archive lock, compact and repair are refused.
+
 ### Viewing Archive Contents
 
 To browse the files in an archive:
@@ -153,14 +161,12 @@ Downloads selected files directly to your browser as a compressed tar archive.
 **How it works:**
 1. Select files/directories in the file browser
 2. Click **Download as tar.gz**
-3. BBS creates a temporary restore job
-4. Agent extracts the selected files and creates a tar.gz archive
-5. Archive is uploaded to the BBS server
-6. Your browser downloads the archive
-7. Temporary archive is deleted after download
+3. The BBS server extracts the selected files from the repository into a temporary folder on its data volume. It checks first that the volume has room for the selection and refuses the download if it doesn't.
+4. The server streams the files to your browser as a tar.gz archive
+5. The temporary folder is deleted when the download ends, including when it is cancelled
 
 **Important notes:**
-- Files are NOT restored to the client machine
+- Files are NOT restored to the client machine, and the client doesn't need to be online
 - Download happens through your browser (may be slow for large selections)
 - Preserves directory structure within the archive
 - Useful for restoring to a different machine or inspecting files offline
@@ -256,6 +262,7 @@ Common causes and solutions:
 ### Download Fails or Times Out
 - **Cause**: Selection is too large for browser download
 - **Solution**: Use "Restore to Alternate Directory" and then manually copy files from the client
+- **Download stops at around 500 MB with a truncated tar.gz**: BBS versions before 2.98.6 cut long downloads off. Update BBS to 2.98.6 or later (see [[Updating BBS]]).
 
 ### Files Restored but Not Where Expected
 - **Issue**: "Restore to Original Location" puts files at original paths, not where you might expect

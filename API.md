@@ -78,11 +78,22 @@ GET /api/v1/clients
       "borg_version": "1.4.3",
       "last_heartbeat": "2026-03-30 12:00:00",
       "created_at": "2026-03-01 10:00:00",
-      "owner": "admin"
+      "owner": "admin",
+      "location": "Frankfurt DC, rack 4",
+      "offline_alerts": true,
+      "storage_names": ["Default", "Offsite (Hetzner)"]
     }
   ]
 }
 ```
+
+| Field | Type | Meaning |
+|---|---|---|
+| `location` | string | Free text set on the client. `""` when none is set. |
+| `offline_alerts` | bool | `false` means no "client offline" or "back online" alert is raised for this client. Backups and missed-backup alerts are not affected. Default `true`. |
+| `storage_names` | string[] | The storage locations and Remote SSH hosts that hold this client's repositories. Empty when it has none. |
+
+`GET /api/v1/clients/{id}` returns `location` and `offline_alerts` too.
 
 #### Create Client
 ```
@@ -92,15 +103,19 @@ POST /api/v1/clients
 **Request:**
 ```json
 {
-  "name": "web-server-01"
+  "name": "web-server-01",
+  "location": "Frankfurt DC, rack 4"
 }
 ```
+
+`location` is optional, 100 characters at most (`422` otherwise). Creating a client over the API needs an admin token.
 
 **Response (201):**
 ```json
 {
   "id": 42,
   "name": "web-server-01",
+  "location": "Frankfurt DC, rack 4",
   "api_key": "a5b8c9d0e1f2...",
   "status": "setup",
   "install_command": "curl -s https://your-server/get-agent | sudo bash -s -- --server https://your-server --key a5b8c9d0e1f2..."
@@ -114,7 +129,7 @@ The `api_key` is the agent install key. Use the `install_command` to install the
 GET /api/v1/clients/{id}
 ```
 
-Returns client info including `repositories` and `plans` arrays.
+Returns client info including `repositories` and `plans` arrays. Each repository carries `read_only` (see [Read-only repository copies](#read-only-repository-copies)), and each plan carries `days_of_week` (see [Create Plan](#create-plan)).
 
 #### Update Client
 ```
@@ -124,8 +139,24 @@ PUT /api/v1/clients/{id}
 **Request:**
 ```json
 {
-  "name": "new-client-name"
+  "name": "new-client-name",
+  "location": "Frankfurt DC, rack 4",
+  "offline_alerts": false
 }
+```
+
+Only the fields sent are changed.
+
+| Field | Accepted | 422 message |
+|---|---|---|
+| `location` | 100 characters at most; `""` or `null` clears it | `location must be 100 characters or fewer` |
+| `offline_alerts` | `true`/`false` (or `0`/`1`) | `offline_alerts must be true or false` |
+| `server_host_override` | a hostname or IP address with no scheme, port or path; `""` or `null` clears it | `server_host_override must be a hostname or IP with no scheme, port or path` |
+
+A token for a non-admin user may change `name` and `location` only. Any other field returns `403`:
+
+```json
+{ "error": "Only a client's name and location can be changed without the admin role." }
 ```
 
 #### Delete Client
@@ -199,6 +230,7 @@ GET /api/v1/clients/{id}/repositories
       "size_bytes": 5368709120,
       "archive_count": 42,
       "created_at": "2026-03-01 10:00:00",
+      "read_only": false,
       "s3_sync_enabled": true,
       "s3_last_sync_at": "2026-05-25 02:14:00"
     }
@@ -206,7 +238,25 @@ GET /api/v1/clients/{id}/repositories
 }
 ```
 
-`s3_sync_enabled` reflects the per-repository S3 off-site sync toggle. `s3_last_sync_at` is `null` until the first successful sync.
+`s3_sync_enabled` reflects the per-repository S3 off-site sync toggle. `s3_last_sync_at` is `null` until the first successful sync. `read_only` is `true` for a copy restored from an offsite sync (see below).
+
+#### Read-only Repository Copies
+
+A repository restored from an offsite sync with `{"mode": "copy"}` is read-only. It can be browsed, restored from and downloaded from. Backups, backup plans, prune, compact, repair, archive delete, archive lock and offsite sync are refused. Repository payloads carry `read_only` (bool) in `GET /api/v1/clients/{id}` (`repositories`), `GET /api/v1/clients/{id}/repositories` and `GET /api/v1/repositories`.
+
+These calls return `409` when they target a read-only repository:
+
+| Call | Response body |
+|---|---|
+| `POST /api/v1/clients/{id}/plans` | `{"error": "This repository is a read-only copy restored from an offsite sync. Backup plans and offsite sync cannot use it."}` |
+| `PUT /api/v1/clients/{id}/plans/{plan_id}` (moving the plan to that repository) | same as above |
+| `POST /api/v1/repositories/{repo_id}/s3-sync` | same as above |
+| `POST /api/v1/repositories/{repo_id}/s3-sync/run` | same as above, plus `"job_id": null` |
+| `DELETE /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}` | `{"error": "This repository is a read-only copy restored from an offsite sync. Archive delete is not available on it.", "reason": "read_only"}` |
+| `POST /api/v1/clients/{id}/repositories/{repo_id}/maintenance` with `compact` or `repair` | `{"error": "… Compact is not available on it.", "reason": "read_only"}` (or `Repository repair`) |
+| `POST /api/v1/clients/{id}/repositories/{repo_id}/archives/{archive_id}/lock` | `{"status": "error", "result": "read_only", "message": "… Archive lock is not available on it.", …}` |
+
+The last three are refused when the request is made (BBS 2.98.6 and later), not when the job starts.
 
 #### Create Repository (Local)
 ```
@@ -255,7 +305,7 @@ POST /api/v1/clients/{id}/repositories
 }
 ```
 
-Use `GET /api/v1/storage` to find available `remote_ssh_config_id` values.
+Use `GET /api/v1/storage` to find available `remote_ssh_config_id` values. Placing a repository on a Remote SSH host needs an admin token; other tokens get `403`, because the host's key is shared by every repository on it.
 
 #### Rename Repository
 ```
@@ -369,6 +419,7 @@ Returns every repository on the server, grouped under their owning client. Usefu
       "size_bytes": 5368709120,
       "archive_count": 42,
       "created_at": "2026-03-01 10:00:00",
+      "read_only": false,
       "s3_sync_enabled": true,
       "s3_last_sync_at": "2026-05-25 02:14:00",
       "passphrase": "ABCD-1234-EFGH-5678-IJKL"
@@ -412,7 +463,66 @@ POST /api/v1/repositories/{repo_id}/s3-sync/run
 {"plugin_config_id": 42}
 ```
 
-Queues a copy of the repository to one of its attached Offsite Sync destinations without waiting for the next prune. Returns 202 with the job id, and a `note` when another job is on the repository and the sync will run after it. 409 when a sync to that destination is already queued or running, 404 when the destination is not attached. Requires the **manage_repos** permission on the client.
+Queues a copy of the repository to one of its attached Offsite Sync destinations without waiting for the next prune. Requires the **manage_repos** permission on the client.
+
+**Response (202):**
+```json
+{ "status": "queued", "job_id": 20114, "note": null }
+```
+
+`note` is a sentence when another job is on the repository and the sync will run after it, else `null`.
+
+**Errors:**
+- 404: the destination is not attached to this repository
+- 409: a sync to that destination is already queued or running (`job_id` names it), or the repository is a read-only copy
+- 400: the repository is not local (only local repositories are copied offsite)
+
+While an offsite sync runs, its job in `GET /api/v1/queue` carries `bytes_processed`, `bytes_total`, `files_processed`, `files_total` and a `status_message` with the transfer rate and ETA, updated about every five seconds.
+
+#### Attach or Detach an Offsite Sync Destination
+```
+POST   /api/v1/repositories/{repo_id}/s3-sync    {"plugin_config_id": 42}
+DELETE /api/v1/repositories/{repo_id}/s3-sync[?plugin_config_id=42]
+```
+
+`POST` links an Offsite Sync configuration (an `s3_sync` plugin config of the same client) to the repository, or re-enables the link if it exists. A repository can have several destinations. Returns `201` for a new link, `200` for an existing one:
+
+```json
+{ "id": 15, "name": "daily-backup", "s3_sync_enabled": true,
+  "s3_config_id": 42, "s3_config_name": "Wasabi" }
+```
+
+`DELETE` removes one destination when `plugin_config_id` is given, all of them otherwise, and returns `removed` (a count). Data at the destination is kept. Both need the **manage_repos** permission. `POST` returns `409` for a read-only repository and `400` for a repository that is not local.
+
+#### Restore a Repository from Offsite Sync
+```
+POST /api/v1/repositories/{repo_id}/s3-restore
+```
+
+**Request:**
+```json
+{ "mode": "copy", "name": "daily-backup-copy", "plugin_config_id": 42 }
+```
+
+| Field | Meaning |
+|---|---|
+| `mode` | `replace` overwrites the existing repository with the offsite copy. `copy` restores into a new repository. Default `replace`. |
+| `name` | Name of the new repository for `copy`. Default: the repository name plus `-copy`. |
+| `plugin_config_id` | Which destination to restore from. Required when the repository has more than one. |
+
+Requires the **repo_maintenance** permission.
+
+**Response (202):**
+```json
+{ "status": "queued", "job_id": 20131, "mode": "copy",
+  "repository_id": 31, "repository_name": "daily-backup-copy", "read_only": true }
+```
+
+`repository_id` is the repository being written: the new one for `copy`. A copy is always read-only (see [Read-only Repository Copies](#read-only-repository-copies)), so `read_only` is `true` for `mode: "copy"`.
+
+**Errors:**
+- 400: `mode` is not `replace` or `copy`, the repository has no offsite copy, or it has several and `plugin_config_id` is missing
+- 409: a repository with the copy's name already exists, or (for `replace`) a job is active on the repository
 
 #### Repository Maintenance — v2.78.0
 ```
@@ -447,7 +557,7 @@ One job of each kind at a time — different kinds may queue together. A second 
   "message": "A Compact job is already queued or running for this repository" }
 ```
 
-An unknown action returns `400` listing the valid ones.
+An unknown action returns `400` listing the valid ones. `compact` and `repair` on a read-only repository copy return `409` with `"reason": "read_only"`.
 
 #### Rebuild the File Catalog — v2.78.0
 ```
@@ -466,6 +576,12 @@ Queues deletion of one recovery point. Requires the **manage_repos** permission.
 ```json
 { "error": "This recovery point is locked — unlock it first", "reason": "locked" }
 ```
+
+On a read-only repository copy it returns `409` with `"reason": "read_only"`.
+
+**Response (202):** `{"status": "queued", "job_id": 20140}`
+
+The job's `task_type` is `archive_delete`, and `restore_archive_id` holds the id of the archive being deleted. `status_message` holds the archive name only while the job is queued. Once it runs, `files_processed`, `files_total` and `status_message` carry borg's progress, for example `Decrementing references 42%` and then `Saving chunks cache`. The counts are borg's own units, not files. When the delete completes, the job's log has one line with the amount of data removed, for example `Deleted data: -8.07 MB original, -8.04 MB compressed, -22.74 kB deduplicated (freed on disk by the next compact)`.
 
 #### Databases in a Recovery Point — v2.78.0
 ```
@@ -529,8 +645,13 @@ POST /api/v1/clients/{id}/plans
 |-------|-------------|---------|
 | `frequency` | `hourly`, `daily`, `weekly`, `monthly`, `manual` | `daily` |
 | `times` | Time(s) to run, comma-separated (e.g. `02:00,14:00`) | `02:00` |
-| `day_of_week` | 0-6 (Sun-Sat), required for `weekly` | - |
+| `days_of_week` | List of days 0-6 (Sun-Sat) for `weekly`, for example `[1,2,3,4,5]` | - |
+| `day_of_week` | One day 0-6 (Sun-Sat) for `weekly`. Older form of `days_of_week`; when both are sent, `days_of_week` wins | - |
 | `day_of_month` | 1-31 or `last`, required for `monthly` | - |
+
+A weekly plan runs at the same time(s) on each of its days. Plan payloads (`GET /api/v1/clients/{id}/plans`, the `plans` array of `GET /api/v1/clients/{id}`, and `GET /api/v1/schedules`) return `days_of_week` as a sorted list of ints, and `day_of_week` as the first of those days so older callers keep working. Read `days_of_week` when it is present.
+
+The repository must belong to the client and must not be a read-only copy (`409`, see [Read-only Repository Copies](#read-only-repository-copies)).
 
 **Prune retention fields:**
 | Field | Default |
@@ -728,6 +849,8 @@ Jobs in flight across every client the caller can see, plus recent history and c
 }
 ```
 
+Each in-flight job in `queue` carries `status_message`, `files_processed`, `files_total`, `bytes_processed` and `bytes_total`. Backups, repository checks, archive deletes and offsite syncs fill them while they run.
+
 `slots` is server-wide capacity (the `max_queue` setting). `stats` is scoped to the caller's own clients. `had_warnings` distinguishes a clean success from "completed with warnings".
 
 `GET /api/v1/clients/{id}/jobs` returns `had_warnings` on every entry too, as an int — a job that finished with warnings can be told from a clean one without fetching each job on its own.
@@ -745,6 +868,31 @@ POST /api/v1/queue/{id}/retry
 ```
 
 Re-queues a failed job. Requires the **trigger_backup** permission on the job's client.
+
+#### Dry Run Results
+```
+GET    /api/v1/queue/{id}/dry-run-log
+DELETE /api/v1/queue/{id}/dry-run-log
+```
+
+A dry run is a job with `task_type` `backup_dry_run`. Its `task_result` (a JSON string) reports what a backup would do:
+
+```json
+{ "dry_run": true, "would_backup": 15210, "would_backup_bytes": 5368709120,
+  "excluded": 412, "included_sample": ["..."], "excluded_sample": ["..."],
+  "full_list": true }
+```
+
+- `would_backup_bytes` is the size on disk of what would be backed up, before compression and deduplication.
+- `full_list` is `true` when the agent uploaded the full list of included and excluded paths.
+
+Both job detail endpoints (`GET /api/v1/jobs/{job_id}` and `GET /api/v1/clients/{id}/jobs/{job_id}`) carry `dry_run_log`. It is `{"size": 48213, "expires_at": "2026-10-09T08:00:00Z"}` while the full list is kept, and `null` otherwise (always `null` for other job types). A list is kept for one day.
+
+`GET .../dry-run-log` returns the list as `text/plain`, one line per path: `included <path>` or `excluded <path>`. A newline in a path is written as `\n` and a backslash as `\\`. It needs access to the client, and returns `404` once the list is deleted or has expired.
+
+`DELETE .../dry-run-log` deletes the list and returns `{"deleted": true}` (`false` when there was nothing to delete). It needs the **trigger_backup** permission.
+
+Dry run lists need BBS 2.98.6 and agent 2.98.6 or later.
 
 ---
 
@@ -803,7 +951,16 @@ POST /api/v1/clients/{id}/plugin-configs
 }
 ```
 
-The plugin is automatically enabled for the client when a config is created.
+The plugin is automatically enabled for the client when a config is created. Creating and updating plugin configs needs an admin token.
+
+**Validation (422).** Create and update refuse a config that breaks these rules, with a message naming the problem. Existing configs that break a rule fail at backup time with the same message.
+
+| Plugin | Rule |
+|---|---|
+| `shell_hook` | `pre_script` and `post_script` must be an absolute path to a script of your own. A shell, interpreter or system utility (`/bin/sh`, `python3`, `rm` and so on), or anything under a system binary directory such as `/bin`, `/usr/bin` or `/usr/lib`, is refused. |
+| `mysql_dump`, `pg_dump`, `mongo_dump` | `extra_options` cannot include an option that makes the dump tool write or load files (`--result-file`, `--tab`, `--plugin-dir`, `--defaults-file`, `--file`, `--out`, `--archive` and similar), or a short option that can write files. |
+| `mysql_dump`, `pg_dump`, `mongo_dump` | `dump_dir` must be an absolute path. It cannot be under a system directory such as `/etc`, `/usr`, `/bin` or `/boot`, and cannot be `/`, `/root`, `/var`, `/home`, `/tmp`, `/opt` or `/srv` itself, because its dump files are deleted after each backup. |
+| `s3_sync` | `path_prefix` may use letters, digits, `.`, `_` and `-` with `/` between folders, cannot contain empty, `.` or `..` folders, and is 200 characters at most. On a storage location target it cannot start with a number. |
 
 ---
 
@@ -1139,6 +1296,7 @@ GET /api/v1/users
       "email": "admin@example.com",
       "role": "admin",
       "all_clients": true,
+      "can_create_clients": false,
       "auth_provider": "local",
       "oidc_status": "active",
       "totp_enabled": true,
@@ -1150,6 +1308,8 @@ GET /api/v1/users
 ```
 
 Password hashes and TOTP secrets are never returned.
+
+`can_create_clients` only matters for non-admin users. When `true`, the user can add clients in the web interface, and each client they add is assigned to them with all five permissions. Creating clients over the API still needs an admin token.
 
 #### Get One User
 ```
@@ -1188,6 +1348,7 @@ All fields optional — only the provided keys are updated:
   "password": "rotated-password",
   "role": "admin",
   "all_clients": true,
+  "can_create_clients": true,
   "timezone": "UTC",
   "time_format": "24h",
   "reset_totp": true
@@ -1268,6 +1429,7 @@ Flat aggregated view of every backup plan + its schedule + most recent status ac
       "frequency": "daily",
       "times": "02:00",
       "day_of_week": null,
+      "days_of_week": [],
       "day_of_month": null,
       "timezone": "America/New_York",
       "schedule_enabled": true,
@@ -1358,6 +1520,27 @@ An occurrence is placed on the day the **viewer** sees it. A schedule declared i
 ---
 
 ### Monitoring
+
+#### Monitoring Access
+
+Settings → API has a Monitoring section (BBS 2.97.0 and later) that controls who can read `GET /metrics`, `GET /api/v1/metrics` and `GET /api/v1/health`. See [[Settings]]. Monitoring is off by default.
+
+**With monitoring off**, `/api/v1/metrics` and `/api/v1/health` need an admin token, as they always have, and `/metrics` returns `404`.
+
+**With monitoring on:**
+
+- Callers are admitted by address. The setting holds a list of allowed ranges (CIDR), and each range says whether a token is required. A caller outside every range gets `403`: `Monitoring access denied for 203.0.113.9. Add it to the allowed ranges in Settings → API.`
+- Where a range requires a token, send a **monitoring token** or an admin token as `Authorization: Bearer …`. Monitoring tokens are created in Settings → API. They are read-only and open only the monitoring endpoints; any other endpoint rejects them.
+- An admin token on `/api/v1/metrics` or `/api/v1/health` is still accepted from any address, so existing automation keeps working.
+- Requests are rate-limited per address (12 per minute by default, set in the same section). Over the limit the response is `429` with `Retry-After: 60`.
+- Behind a reverse proxy, list the proxy under trusted proxies so BBS reads the caller's address from `X-Forwarded-For`. The header is ignored from any other address.
+
+#### Prometheus Metrics
+```
+GET /metrics
+```
+
+The same data as the metrics snapshot below, in the Prometheus text exposition format (`text/plain; version=0.0.4`). Only available with monitoring turned on.
 
 #### Metrics Snapshot
 ```
@@ -1479,6 +1662,7 @@ Its own endpoint rather than more keys on `/api/v1/dashboard`, for the reason th
 
 - **Numbers, not formatted strings.** The web's equivalent formats server-side because its JavaScript only swaps text; anything drawing a meter needs the figures.
 - `network` values are **`null`**, not `0`, when throughput cannot be read on the host — so "idle" and "unavailable" stay distinguishable. Render a dash rather than "0 B/s" for null.
+- `memory.percent`, `memory.used_bytes` and `memory.total_bytes` follow the same rule: `null` when the server cannot read its memory figures.
 - `featured_mount` is the partition worth showing first: the default storage location in hosted mode, else `/var/bbs`, else `/`. It is sent rather than described so a client doesn't reimplement that fallback and pick a different one.
 - A partition that `df` lists but cannot be measured in bytes returns `null` byte figures with `percent` still filled, so a meter can render either way.
 
@@ -1789,6 +1973,15 @@ POST /api/v1/auth/login
 
 **Errors:** `401` bad credentials · `403` local login disabled · `429` rate limited (5 attempts / 5 minutes, same limiter as the web form).
 
+When the server has "Require 2FA" on (`force_2fa`) and a local account has not set up two-factor authentication yet, the password alone does not get a token. The response is `403`:
+
+```json
+{ "error": "Two-factor authentication is required on this server. Set it up in the web interface first.",
+  "code": "2fa_setup_required" }
+```
+
+SSO accounts are not affected. This applies from BBS 2.98.3.
+
 ### Complete Two-Factor — v2.73.0
 ```
 POST /api/v1/auth/2fa
@@ -1980,8 +2173,6 @@ PUT /api/v1/profile/storage-alerts
 
 ## Server Settings
 
-> **Unreleased.** These endpoints are on `main` and will ship in the next release. Check `GET /api/v1/auth/discover` for a server's version before relying on them.
-
 Server-wide configuration, so **every endpoint in this section is admin-only** and returns `403` otherwise.
 
 Three rules hold throughout:
@@ -2001,7 +2192,7 @@ Returns all four sections at once.
 ```json
 {
   "general": {
-    "max_queue": 4, "agent_poll_interval": 30, "stall_timeout_minutes": 120,
+    "max_queue": 4, "s3_max_concurrent": 4, "agent_poll_interval": 30, "stall_timeout_minutes": 120,
     "agent_offline_notify_minutes": 30, "auto_retry_failed_backups": true,
     "auto_retry_max_attempts": 3, "auto_update_agents": false,
     "job_offline_grace_minutes": 5, "auto_retry_backoff_minutes": 5,
@@ -2054,6 +2245,10 @@ PATCH /api/v1/settings/general
 
 Write-only secrets: `smtp_pass` on the `email` section, `oidc_client_secret` on `auth`. Send either to set it; omit it to leave the stored value alone.
 
+`s3_max_concurrent` is the most offsite sync and offsite restore jobs that run at once (default 4, `0` for no limit). Jobs above the limit wait without holding up backups or prunes.
+
+`server_host` must be a hostname or IP address, optionally with `:port`. Anything else returns `422`: `server_host must be a hostname or IP address, optionally with :port`. The per-client `server_host_override` on `PUT /api/v1/clients/{id}` follows the same rule, without a port.
+
 **Changing `server_host` has side effects.** Repository paths bake the host in at creation time, so changing it rewrites the repository paths of every client without a per-client host override, and rewrites `APP_URL`. The response reports what happened:
 
 ```json
@@ -2070,8 +2265,6 @@ Optional `{"to": "..."}`; defaults to the caller's address. Returns `{"status":"
 ---
 
 ### Client Profiles
-
-> **Unreleased.**
 
 A profile is a named kind of machine — Laptops, DB Servers, Registers — carrying the settings a new client of that kind starts with. See [[Client Profiles]] for what they are and how they behave.
 
@@ -2127,8 +2320,6 @@ Clients carry `client_profile_id` and `client_profile_name` in `GET /api/v1/clie
 
 ### Push Notification Service
 
-> **Unreleased.**
-
 Whether this install is opted in to the push notification service, which brokers delivery to mobile devices. Distinct from `POST /api/v1/push/register`, which registers one *device*; this is the install-wide opt-in that has to happen first.
 
 ```
@@ -2165,8 +2356,6 @@ On failure the flag is deliberately left **on**, so a transient problem is retry
 
 ### Notification Services
 
-> **Unreleased.**
-
 Apprise notification targets — Discord, Slack, Telegram, ntfy and many others. Not to be confused with push notification to a mobile device, which is `POST /api/v1/push/register`.
 
 | Method | Path | Body | Returns |
@@ -2196,8 +2385,9 @@ Apprise notification targets — Discord, Slack, Telegram, ntfy and many others.
     "repo_check_failed": "Check Failed",
     "repo_compact_done": "Compact Done",
     "storage_low": "Storage Low",
-    "s3_sync_failed": "S3 Sync Failed",
-    "s3_sync_done": "S3 Sync Done",
+    "certificate_expiring": "SSL Certificate Expiring",
+    "s3_sync_failed": "Offsite Sync Failed",
+    "s3_sync_done": "Offsite Sync Done",
     "missed_schedule": "Missed Schedule"
   }
 }
@@ -2210,8 +2400,6 @@ Apprise notification targets — Discord, Slack, Telegram, ntfy and many others.
 ---
 
 ### Backup Templates
-
-> **Unreleased.**
 
 Reusable plan definitions.
 
@@ -2236,8 +2424,6 @@ Reusable plan definitions.
 ---
 
 ### API Tokens
-
-> **Unreleased.**
 
 Manage the tokens described at the top of this page.
 
@@ -2265,8 +2451,6 @@ Manage the tokens described at the top of this page.
 ---
 
 ### Updates
-
-> **Unreleased.**
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
@@ -2319,6 +2503,7 @@ The upgrade restarts the application, so **the response races the restart**: it 
 | GET | `/api/v1/ssl` | — | certificate status |
 | POST | `/api/v1/ssl/renew` | `{force?}` | certbot's output |
 | PUT | `/api/v1/ssl/email` | `{email}` | the stored contact address |
+| PUT | `/api/v1/ssl/external` | `{external}` | `{"status": "ok", "external": true}` |
 
 ```json
 {
@@ -2331,7 +2516,8 @@ The upgrade restarts the application, so **the response races the restart**: it 
   "expired": false,
   "auto_renewal": "active",
   "self_signed": false,
-  "email": "admin@example.com"
+  "email": "admin@example.com",
+  "external": false
 }
 ```
 
@@ -2343,6 +2529,8 @@ The upgrade restarts the application, so **the response races the restart**: it 
 `POST /api/v1/ssl/renew` without `force` returns certbot's refusal when more than 30 days remain. That is the correct answer rather than a failure; show `output` as it comes back. `force` re-issues anyway and is rate-limited by Let's Encrypt, not by BBS.
 
 `PUT /api/v1/ssl/email` takes an empty string to clear the address. A malformed address is a 422.
+
+`external` is the "This certificate is not the one clients see" switch, for a server behind a reverse proxy whose local certificate only covers the hop from the proxy. While it is `true`, BBS does not warn when the local certificate expires. `PUT /api/v1/ssl/external` takes `{"external": true}` or `{"external": false}` (a JSON boolean; anything else is a 422). Turning it on also clears any expiry warning already raised.
 
 ### Replace a Client's API Key
 

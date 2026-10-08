@@ -157,6 +157,26 @@ Click on any repository to view its detail page. The detail page shows:
 
 A table of the most recent jobs for this repository, showing time, type, status, and duration. Click any job to view its detail page.
 
+### Deleting an Archive
+
+To delete a single archive, click the trash button on its row in the archives table, then **Delete Archive**. BBS queues an **Archive delete** job. While it runs, the job shows borg's progress (for example `Decrementing references 42%`), and when it finishes the activity log records how much data was deleted. The space is freed on disk by the next compact. See [[Queue and Jobs]] for details. Locked archives cannot be deleted.
+
+---
+
+## Read-Only Copies
+
+A repository restored from an offsite copy in copy mode (**Restore (copy)**, see [[S3 Offsite Sync]]) is read-only. It shows a **Read-only copy** badge on the client's Repositories tab and on its detail page, with the note "Restored from an offsite sync. You can browse, restore and download from it; backups, pruning and offsite sync are off."
+
+On a read-only copy you can:
+
+- Browse archives and files
+- Restore files and download archives
+- Run Check and Break Lock, and rebuild the file catalog
+
+BBS refuses anything that writes to the repository: backups, backup plans (the copy is left out of the plan editor's repository list), prune, compact, repair, archive delete, archive lock and unlock, and offsite sync. Write actions are hidden or refused as soon as you click them, with a message saying the repository is a read-only copy.
+
+A copy gets its own borg repository ID, so it does not clash with the original it was copied from. The API returns `read_only` on repositories.
+
 ---
 
 ## Recovery Point Locking

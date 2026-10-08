@@ -48,6 +48,18 @@ Go to **Settings > Authentication** and fill in:
 - **Button Label** — text shown on the login page (e.g. "Login with Company SSO")
 - **Scopes** — usually `openid email profile` (default)
 
+#### Callback Address
+
+BBS builds the redirect (callback) URL it sends to your identity provider from its own configured address, never from the address the browser used. It uses the first of these that is set:
+
+1. **Redirect URL Override** in **Settings > Authentication**, used as entered
+2. **Server Host / IP** in **Settings > General**, as `http(s)://<server host>/login/oidc/callback`. The scheme follows the incoming request, including the `X-Forwarded-Proto` header from a reverse proxy.
+3. `APP_URL` from the server's `.env` file, as `<APP_URL>/login/oidc/callback`
+
+If none of them is set, SSO login stops with the error "SSO needs this server's address. Set Server Host in Settings, or the SSO redirect URL." The callback URL registered with your identity provider must match the one BBS builds.
+
+Set Redirect URL Override when agents reach BBS on an internal address but users sign in through a public hostname.
+
 ### 3. Configure New User Handling
 
 When someone authenticates via SSO for the first time and doesn't have a BBS account, you control what happens:
@@ -158,6 +170,8 @@ On the user edit page, SSO users show an "SSO (OIDC)" badge instead of a passwor
 | Problem | Solution |
 |---------|----------|
 | SSO button doesn't appear | Verify OIDC is enabled and Provider URL, Client ID are filled in (Settings > Authentication) |
+| "SSO needs this server's address" | Set **Server Host / IP** in Settings > General, or **Redirect URL Override** in Settings > Authentication. See [Callback Address](#callback-address). |
+| Provider rejects the redirect URI | The URL BBS sends comes from Server Host, Redirect URL Override or `APP_URL`, not from the address in your browser. Make the one BBS uses match the URL registered in the IdP. |
 | "SSO error" after clicking button | Check Provider URL is correct and accessible from the BBS server |
 | "OIDC provider did not return an email" | Ensure the `email` scope is included and the user has an email set in the IdP |
 | "No account found with this email" | New-user policy is set to "deny" — create the user in BBS first with the matching email |

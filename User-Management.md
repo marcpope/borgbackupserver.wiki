@@ -30,9 +30,21 @@ BBS has two user roles:
 - Can only view and manage assigned clients
 - Cannot access Settings page
 - Cannot create or manage other users
+- Cannot add clients, unless an admin turns on **Can Add Clients** for them (see [Allowing a User to Add Clients](#allowing-a-user-to-add-clients))
 - Cannot update BBS server (can update agents for owned clients)
 - Can view only jobs related to their clients
 - Can configure plugins and backup plans for their clients
+
+Some actions on a client need more than access to it:
+
+| Action | Who can do it |
+|--------|---------------|
+| Rotate the client's agent key | An admin or the client's owner |
+| Update the agent or borg on the client | An admin or the client's owner |
+| Delete the client | An admin or the client's owner |
+| See a repository's passphrase | Users with Manage Repos on that client |
+| Place a repository on a Remote SSH host | Admins only |
+| Set up an offsite sync to an SSH host or a storage location | Admins only (other users can sync to S3-compatible storage) |
 
 **Use Cases**:
 - Individual customers in an MSP environment
@@ -119,7 +131,18 @@ The user list displays:
    - Role (promote to admin or demote to user)
    - Timezone
    - Password (leave blank to keep unchanged)
+   - Can Add Clients (non-admin users only)
 3. Click **Save**
+
+### Allowing a User to Add Clients
+
+By default only admins can add clients. To let a regular user add their own:
+
+1. Edit the user
+2. In the **Client Access & Permissions** section, check **Can Add Clients**
+3. Click **Save Changes**
+
+The user now sees the **Add Client** button on the client list. Each client they add is assigned to them, with all permissions on it. An admin can take individual permissions away afterwards in the user's permission table. Admins can always add clients, so the option is hidden for them.
 
 ### Changing User Role
 
@@ -173,14 +196,13 @@ The user list displays:
 
 **Method 1: From User Management**:
 1. Edit a user
-2. In the **Assigned Clients** section, check the clients this user should access
+2. Under **Client Access & Permissions**, check the clients this user should access and the permissions they have on each
 3. Save
 
 **Method 2: From Client Detail**:
-1. Go to client detail page
-2. Click **Settings** tab
-3. Change **Owner** dropdown to the desired user
-4. Save
+1. Open the client's detail page and click the edit (pencil) button next to its name
+2. Change **Owner** to the desired user
+3. Click **Save**
 
 ### Ownership Rules
 

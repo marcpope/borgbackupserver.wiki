@@ -53,11 +53,12 @@ With remote storage, backup data never touches the BBS server. The agent connect
 
 ### Step 1: Configure a Remote SSH Host
 
-Remote SSH host configurations are managed globally in Settings and can be reused across multiple repositories and clients.
+Remote SSH hosts are managed on the **Storage** page and can be reused across multiple repositories and clients.
 
-1. Navigate to **Settings** → **Remote Storage** tab
-2. Click **Add Host**
-3. Fill in the connection details:
+1. Navigate to **Storage**
+2. In the **Remote Storage (SSH)** card, click **Add SSH Host**
+3. Pick your provider (BorgBase, Hetzner, rsync.net) or **Custom** for any SSH server with borg
+4. Fill in the connection details. The Custom form has these fields:
 
 | Field | Required | Description | Example |
 |-------|----------|-------------|---------|
@@ -70,7 +71,19 @@ Remote SSH host configurations are managed globally in Settings and can be reuse
 | **SSH Private Key** | Yes | PEM-format private key | Paste full key including headers |
 | **Remote Borg Path** | No | Custom borg binary name | `borg1` (required for rsync.net) |
 
-4. Click **Add Host**
+5. Click **Add Host**
+
+#### Field Rules
+
+BBS checks these fields when a host is saved, on the web and over the API:
+
+| Field | Rule |
+|-------|------|
+| **Host** | A hostname or IP address. No spaces, no `user@`, no `ssh://`. |
+| **Username** | Letters, digits, dot, dash and underscore only. Can't start with a dash. |
+| **Remote Borg Path** | A command name or a path, for example `borg1`, `borg-1.4` or `/usr/local/bin/borg`. No spaces, and can't start with a dash. |
+
+The settings are checked again before every use, not only when saved (BBS 2.98.6 and later). A host saved before these checks existed whose settings fail them is not used: connection tests and server-side operations (prune, compact, check, catalog jobs) stop with "This Remote SSH host's settings are not valid", and a warning naming the host is written to the log. Agents refuse to back up to a repository address whose SSH user or host fails the same rules. Edit the host, correct the field, and save it to use it again.
 
 #### Provider Presets
 
@@ -85,7 +98,7 @@ Selecting a provider preset auto-fills the Port, Base Path, and Remote Borg Path
 
 After adding a host, verify connectivity:
 
-1. Click the **plug icon** on the host card
+1. Open the host's menu (the three-dot button) on the Storage page and click **Test Connection**
 2. BBS will SSH to the host and run `borg --version` (or the custom borg binary)
 3. A green success message shows the borg version installed on the remote host
 4. A red error message indicates connection or borg availability issues
@@ -93,33 +106,35 @@ After adding a host, verify connectivity:
 ### Step 3: Create a Remote Repository
 
 1. Navigate to **Clients** → Select a client → **Repos** tab
-2. Click **Create Repository**
+2. Click **Add Repository**
 3. In the **Storage** dropdown, select **Remote SSH**
 4. In the **Remote Host** dropdown, select your configured host
 5. Enter a repository name and choose encryption settings
-6. Click **Create Repository**
+6. Click **Create Repo**
 
 BBS will run `borg init` on the remote host over SSH. If initialization succeeds, the repository is ready for backups.
 
-> **Note**: The "Remote SSH" option only appears in the Storage dropdown if you have at least one remote host configured in Settings.
+> **Note**: The "Remote SSH" option only appears in the Storage dropdown if you have at least one remote host configured on the Storage page.
+
+Only admins can place a repository on a Remote SSH host, whether creating it or importing an existing one, on the web or over the API (BBS 2.98.3 and later). A host's SSH key is shared by every repository on that host, so other users are refused.
 
 ## Managing Remote Hosts
 
 ### Editing a Host
 
-1. Go to **Settings** → **Remote Storage**
-2. Click the **pencil icon** on the host card
-3. Update the fields as needed
+1. Go to **Storage**
+2. Open the host's menu (three-dot button) and click **Edit**
+3. Update the fields as needed. The [field rules](#field-rules) apply.
 4. Leave the SSH Private Key field blank to keep the existing key
-5. Click **Save**
+5. Click **Save Changes**
 
 ### Deleting a Host
 
-1. Go to **Settings** → **Remote Storage**
-2. Click the **trash icon** on the host card
+1. Go to **Storage**
+2. Open the host's menu and click **Delete**
 3. Confirm the deletion
 
-**Deletion is blocked if** any repositories still reference this host. Delete or migrate those repositories first.
+**Delete** only appears when no repository uses the host. Delete or migrate those repositories first.
 
 ## Using Remote Repositories
 
@@ -157,7 +172,7 @@ These are queued and executed by the BBS server, which SSH's to the remote host 
 
 ### S3 Sync
 
-Remote repositories **do not** support S3 offsite sync — they are already offsite. The S3 Offsite Mirror section is hidden on remote repository detail pages. If an S3 sync job is queued for a remote repository, it completes immediately with a skip message.
+Remote repositories **do not** support offsite sync. They are already offsite. The Offsite Copies card is hidden on remote repository detail pages, and only local repositories can be synced.
 
 ## Repository Detail Page
 
@@ -386,6 +401,29 @@ Any server with borg installed can be used as a remote storage host.
 
 ---
 
+**Error**: "This Remote SSH host's settings are not valid"
+
+**Cause**: The host's Host, Username or Remote Borg Path fails the [field rules](#field-rules). This happens to hosts saved before the rules existed.
+
+**Solutions**:
+- Open the host on the Storage page, click **Edit**, correct the field named in the message, and click **Save Changes**
+- The log has a warning naming each host that needs this
+
+---
+
+### Connection Drops During a Job
+
+Borg's SSH connections to a remote host send a keep-alive every 10 seconds, as the borg documentation recommends. A connection that gets no answer for 30 keep-alives in a row (about five minutes) is closed.
+
+When ssh closes a connection, its reason (for example a timeout) appears in the job log, not only borg's "Broken Pipe".
+
+**Solutions**:
+- Read the ssh reason in the job log; it usually points to the network or the remote host
+- Check for firewalls or NAT devices that drop idle connections between the client or BBS server and the remote host
+- Check for stale locks on the remote repository afterwards (use Break Lock)
+
+---
+
 ### Backup Fails with "Identity file not accessible"
 
 **Cause**: The temporary SSH key file was not written before borg started.
@@ -403,7 +441,7 @@ Any server with borg installed can be used as a remote storage host.
 
 **Solutions**:
 - The remote host configuration may have been deleted
-- Check Settings → Remote Storage to verify the host exists
+- Check the Storage page to verify the host exists
 - The repository may have an orphaned `remote_ssh_config_id`
 
 ---

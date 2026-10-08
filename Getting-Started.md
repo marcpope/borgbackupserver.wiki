@@ -119,7 +119,7 @@ Backup plans define what to back up, when to back up, and how long to retain bac
 1. On the client detail page, click the **Schedules** tab
 2. Click **Create Backup Plan**
 
-![Schedules tab with "Create Backup Plan" button](img/client-plans.jpg)
+![Plans tab with "Create Backup Plan" button](img/client-plans.jpg)
 
 3. In the "Create Backup Plan" form, configure:
 
@@ -152,7 +152,7 @@ Backup plans define what to back up, when to back up, and how long to retain bac
 
 4. Click **Create Plan**
 
-The backup plan is created and appears in the Schedules tab.
+The backup plan is created and appears in the Plans tab.
 
 See [[Backup Plans]] for advanced options (compression, pre/post hooks, plugins, etc.).
 
@@ -160,7 +160,7 @@ See [[Backup Plans]] for advanced options (compression, pre/post hooks, plugins,
 
 Backup plans run automatically at their scheduled time. To test immediately:
 
-1. In the Schedules tab, find your backup plan
+1. On the Plans tab, find your backup plan
 2. Click the **Run Now** button
 
 A backup job is queued and sent to the agent.

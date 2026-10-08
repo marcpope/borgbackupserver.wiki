@@ -13,15 +13,17 @@ The client list page (`/clients`) provides an overview of all registered backup 
 - **Search bar**: Filter clients by name, hostname, IP address, or operating system
 - **Stat cards**: Quick summary of total clients, online count, offline count, and total storage
 - **Client table**: Displays all clients with the following columns:
-  - **Status**: Visual indicator (online/offline/setup/error)
-  - **Name**: Client display name
-  - **Hostname**: System hostname reported by the agent
-  - **IP Address**: Last known IP address
-  - **OS**: Operating system (e.g., Ubuntu 22.04)
+  - **Name**: Client display name, with the client's location under it when one is set
   - **Agent Version**: Currently installed agent version
-  - **Borg Version**: Currently installed BorgBackup version
-  - **Repositories**: Number of repositories configured
-  - **Total Size**: Combined size of all repositories for this client
+  - **Last Successful**: When the last backup succeeded
+  - **Missed Since Success**: Backup attempts that failed since the last successful one
+  - **Restore Points**: Number of archives across the client's repositories
+  - **Size**: Combined size of all repositories for this client
+  - **Schedules** (calendar icon): Number of backup plans
+  - **Repositories** (disk icon): Number of repositories. Under the count, the storage locations and Remote SSH hosts those repositories live on, by name.
+  - **Profile**: The client's [[client profile|Client Profiles]], if any
+  - **Owner**: The user who owns the client
+  - **Status**: Online, offline, setup or error
 
 ### Status Indicators
 
@@ -38,9 +40,10 @@ To add a new backup client:
 
 1. Click the **Add Client** button on the client list page
 2. Enter a **Name** for the client (e.g., "Web Server 01", "Database Server - Production")
-3. Choose a **Client Profile** — the kind of machine this is. The profile decides what this client's first backup plan is filled in with and how patient BBS is when it drops out mid-backup. See [[Client Profiles]].
-4. If you're an administrator, you can assign an **Owner** (which user account owns this client)
-5. Click **Create Client**
+3. Optionally enter a **Location** (up to 100 characters, e.g. "Frankfurt DC, rack 4"). It shows under the client name in the client list and in the client page header.
+4. Choose a **Client Profile** — the kind of machine this is. The profile decides what this client's first backup plan is filled in with and how patient BBS is when it drops out mid-backup. See [[Client Profiles]].
+5. If you're an administrator, you can pick a user under **Assign to User** (which user account owns this client). A non-admin user who has been allowed to add clients always owns the clients they add. See [[User Management]].
+6. Click **Create Client**
 
 Upon creation, BBS automatically generates:
 - A unique **API key** for agent authentication
@@ -154,7 +157,20 @@ To edit a client:
 1. Navigate to the client detail page
 2. Click the **Edit** button
 3. Modify the client name or owner, override server hostname and port, enable WAKE ON LAN for clients on same network as BBS.
-4. Click **Save Changes**
+4. Click **Save**
+
+The Edit Client window has these fields. Users without admin rights see only Client Name and Location.
+
+| Field | Description |
+|-------|-------------|
+| **Client Name** | Display name |
+| **Location** | Optional, up to 100 characters. Shown under the name in the client list and in the client header. Clear it to remove it. |
+| **Client Profile** | See [[Client Profiles]] (admins only) |
+| **Owner** | The user who owns this client (admins only) |
+| **Alert when offline** | On by default. Turn it off for laptops and desktops that are switched off by design. With it off, BBS sends no offline alert for this client and no "back online" alert. Backups and missed-backup alerts still work as usual. The client header shows "Offline alerts off" while it is off. (Admins only) |
+| **Server Host Override** | The address this client's agent uses to reach the server, for agents connecting from outside your network. Hostname or IP address only: no `http://`, port or path. Leave empty to use the global setting. (Admins only) |
+| **SSH Port Override** | The SSH port this client's agent uses, when it differs from the global setting (admins only) |
+| **Wake-on-LAN** | Wake the client with a magic packet when a backup is due. Only works when the BBS server is on the same network as the client. (Admins only) |
 
 ## Deleting Clients
 
@@ -176,6 +192,8 @@ BBS can remotely update the agent or BorgBackup software on client machines:
 4. Confirm the update
 
 The update is queued as a task, and the agent will download and install the new version on its next poll cycle. The agent will automatically restart after updating itself.
+
+Only an admin or the client's owner can update the agent or borg on a client. Other users who have access to the client don't see the update buttons.
 
 ---
 

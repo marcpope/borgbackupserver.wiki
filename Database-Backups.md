@@ -25,31 +25,35 @@ Database backup plugins work by:
 1. On the Plugins tab, click **Add Configuration** under MySQL Backup
 2. Fill in the configuration details:
    - **Configuration Name**: A descriptive name (e.g., "Production MySQL", "WordPress DB")
-   - **Database Host**: Hostname or IP address (default: localhost)
+   - **MySQL Host**: Hostname or IP address (default: localhost)
    - **Port**: MySQL port (default: 3306)
    - **Username**: MySQL user with appropriate privileges
    - **Password**: MySQL password
-   - **Databases**: Comma-separated database names, or "all" for all databases
-   - **Dump Directory**: Local path where dumps will be stored (e.g., /var/backups/mysql)
-3. Click **Save Configuration**
+   - **Databases**: `*` for all databases, or a comma-separated list
+   - **Dump Directory**: Local path where dumps will be stored (default: `/home/bbs/mysql`)
+3. Save the configuration
 
 ### Configuration Fields Explained
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| Database Host | MySQL server hostname or IP | `localhost`, `db.example.com` |
+| MySQL Host | MySQL server hostname or IP | `localhost`, `db.example.com` |
 | Port | MySQL server port | `3306` |
-| Username | MySQL user with SELECT, LOCK TABLES, SHOW VIEW privileges | `backup_user` |
+| Username | MySQL user with SELECT, LOCK TABLES, SHOW VIEW privileges | `bbs_backup` |
 | Password | MySQL password (encrypted in BBS) | `••••••••` |
-| Databases | Comma-separated list or "all" | `wordpress,joomla` or `all` |
-| Dump Directory | Local directory for dump files | `/var/backups/mysql` |
+| Databases | `*` for all, or a comma-separated list | `wordpress,joomla` or `*` |
+| Dump Directory | Absolute path on the client for dump files. See [Dump Directory Rules](#dump-directory-rules) | `/home/bbs/mysql` |
+| Compress dumps (gzip) | Write `.sql.gz` instead of `.sql` | Enabled (default) |
+| Delete dumps after backup completes | Remove the dump files once the backup succeeds | Enabled (default) |
+| Exclude Databases | Databases to skip when using `*` | `information_schema,performance_schema,sys` |
+| Extra mysqldump Options | Additional mysqldump flags. See [Extra Options](#extra-options) | `--single-transaction --quick --routines --triggers --events` (default) |
 
 ### Attaching MySQL Config to a Backup Plan
 
 1. Go to the client detail page → **Backup Plans** tab
 2. Create a new backup plan or edit an existing one
 3. In the **Plugins** section, select your MySQL configuration from the dropdown
-4. Ensure the backup plan includes the dump directory in its directory list
+4. The dump directory is added to the backup automatically
 5. Save the backup plan
 
 ### How MySQL Backups Work
@@ -57,14 +61,16 @@ Database backup plugins work by:
 When a backup job runs with a MySQL plugin attached:
 
 1. Agent receives the backup job with plugin instructions
-2. Before running `borg create`, the agent executes `mysqldump`:
+2. Before running `borg create`, the agent executes `mysqldump` for each database, roughly:
    ```bash
-   mysqldump -h HOST -P PORT -u USERNAME -pPASSWORD --single-transaction \
-     --routines --triggers DATABASE > /dump/dir/DATABASE.sql
+   mysqldump --defaults-extra-file=/tmp/bbs-mysql-XXXX.cnf --host=HOST --port=PORT --user=USERNAME \
+     EXTRA_OPTIONS -- DATABASE | gzip > /dump/dir/DATABASE.sql.gz
    ```
-3. One `.sql` file is created per database
+   The password is in the temporary option file, not on the command line. See [Passwords](#passwords).
+3. One `.sql.gz` file (or `.sql` with compression off) is created per database
 4. Borg then backs up the dump directory along with all other specified directories
 5. The SQL dump files are included in the Borg archive
+6. After a successful backup, the dump files are deleted if **Delete dumps after backup completes** is on
 
 ### Restoring MySQL Databases
 
@@ -85,7 +91,7 @@ The restore process:
 - **Safety backup (Replace mode):** Before overwriting, the current database is dumped to `dump_dir/dbname_pre_restore.sql.gz` so you can recover if the restore goes wrong
 - Connects to the target MySQL server
 - Creates databases (or drops/recreates if they exist)
-- Imports the SQL dump: `mysql -h HOST -P PORT -u USER -pPASS DATABASE < dump.sql`
+- Imports the SQL dump with `mysql`, passing the password in a private option file as for backups
 
 ## PostgreSQL Backups (pg_dump)
 
@@ -100,24 +106,28 @@ The restore process:
 1. On the Plugins tab, click **Add Configuration** under PostgreSQL Backup
 2. Fill in the configuration details:
    - **Configuration Name**: A descriptive name (e.g., "Production PostgreSQL")
-   - **Database Host**: Hostname or IP address (default: localhost)
+   - **PostgreSQL Host**: Hostname or IP address (default: localhost)
    - **Port**: PostgreSQL port (default: 5432)
    - **Username**: PostgreSQL user with appropriate privileges
    - **Password**: PostgreSQL password
-   - **Databases**: Comma-separated database names, or "all" for all databases
-   - **Dump Directory**: Local path where dumps will be stored (e.g., /var/backups/postgresql)
-3. Click **Save Configuration**
+   - **Databases**: `*` for all databases, or a comma-separated list
+   - **Dump Directory**: Local path where dumps will be stored (default: `/home/bbs/pgdump`)
+3. Save the configuration
 
 ### Configuration Fields Explained
 
 | Field | Description | Example |
 |-------|-------------|---------|
-| Database Host | PostgreSQL server hostname or IP | `localhost`, `pg.example.com` |
+| PostgreSQL Host | PostgreSQL server hostname or IP | `localhost`, `pg.example.com` |
 | Port | PostgreSQL server port | `5432` |
-| Username | PostgreSQL user | `postgres` |
+| Username | PostgreSQL user | `bbs_backup` |
 | Password | PostgreSQL password (encrypted in BBS) | `••••••••` |
-| Databases | Comma-separated list or "all" | `app_db,analytics` or `all` |
-| Dump Directory | Local directory for dump files | `/var/backups/postgresql` |
+| Databases | `*` for all, or a comma-separated list | `app_db,analytics` or `*` |
+| Dump Directory | Absolute path on the client for dump files. See [Dump Directory Rules](#dump-directory-rules) | `/home/bbs/pgdump` |
+| Compress dumps (gzip) | Write `.sql.gz` instead of `.sql` | Enabled (default) |
+| Delete dumps after backup completes | Remove the dump files once the backup succeeds | Enabled (default) |
+| Exclude Databases | Databases to skip when using `*` | `template0,template1,postgres` |
+| Extra pg_dump Options | Additional pg_dump flags. See [Extra Options](#extra-options) | `--no-owner --no-privileges` (default) |
 
 ### Attaching PostgreSQL Config to a Backup Plan
 
@@ -125,21 +135,23 @@ Follow the same process as MySQL:
 
 1. Create or edit a backup plan
 2. Select your PostgreSQL configuration in the **Plugins** section
-3. Ensure the dump directory is included in the backup directories
+3. The dump directory is added to the backup automatically
 4. Save the plan
 
 ### How PostgreSQL Backups Work
 
 When a backup job runs with a PostgreSQL plugin attached:
 
-1. Before running `borg create`, the agent executes `pg_dump`:
+1. Before running `borg create`, the agent executes `pg_dump` for each database, roughly:
    ```bash
    PGPASSWORD=PASSWORD pg_dump -h HOST -p PORT -U USERNAME \
-     -Fc -f /dump/dir/DATABASE.dump DATABASE
+     EXTRA_OPTIONS -- DATABASE | gzip > /dump/dir/DATABASE.sql.gz
    ```
-2. One `.dump` file is created per database (using custom format with `-Fc`)
+   The password is passed in the `PGPASSWORD` environment variable, not on the command line. The agent uses the `pg_dump` that matches the server's major version when one is installed.
+2. One plain SQL `.sql.gz` file (or `.sql` with compression off) is created per database
 3. Borg backs up the dump directory
 4. The dump files are included in the archive
+5. After a successful backup, the dump files are deleted if **Delete dumps after backup completes** is on
 
 ### Restoring PostgreSQL Databases
 
@@ -160,10 +172,9 @@ The restore process:
 - **Safety backup (Replace mode):** Before overwriting, the current database is dumped to `dump_dir/dbname_pre_restore.sql.gz` so you can recover if the restore goes wrong
 - Connects to the target PostgreSQL server
 - Creates databases if needed
-- Restores using `pg_restore`:
+- Imports the SQL dump with `psql`:
   ```bash
-  PGPASSWORD=PASSWORD pg_restore -h HOST -p PORT -U USERNAME \
-    -d DATABASE /path/to/dump.dump
+  gunzip -c /path/to/DATABASE.sql.gz | PGPASSWORD=PASSWORD psql -h HOST -p PORT -U USERNAME -d DATABASE
   ```
 
 ## MongoDB Backups (mongo_dump)
@@ -200,10 +211,11 @@ The restore process:
 | Password | MongoDB password (encrypted in BBS) | `••••••••` |
 | Authentication Database | Auth DB for credentials | `admin` |
 | Databases | Comma-separated list or `*` for all | `myapp,analytics` or `*` |
-| Dump Directory | Local directory for dump files | `/home/bbs/mongodump` |
-| Compress | Use gzip compression | Enabled (recommended) |
+| Dump Directory | Absolute path on the client for dump files. See [Dump Directory Rules](#dump-directory-rules) | `/home/bbs/mongodump` |
+| Compress dumps (gzip) | Use gzip compression | Enabled (recommended) |
+| Delete dumps after backup completes | Remove each database's dump folder once the backup succeeds | Enabled (default) |
 | Exclude Databases | DBs to skip with `*` | `admin,config,local` |
-| Extra mongodump Options | Additional CLI flags | `--oplog` (for replica sets) |
+| Extra mongodump Options | Additional CLI flags. See [Extra Options](#extra-options) | `--oplog` (for replica sets) |
 
 ### Attaching MongoDB Config to a Backup Plan
 
@@ -219,11 +231,12 @@ Follow the same process as MySQL/PostgreSQL:
 When a backup job runs with a MongoDB plugin attached:
 
 1. Before running `borg create`, the agent lists databases via `mongosh`
-2. For each database, the agent runs `mongodump`:
+2. For each database, the agent runs `mongodump`, roughly:
    ```bash
-   mongodump --host=HOST --port=PORT --username=USER --password=PASS \
-     --authenticationDatabase=admin --db=DATABASE --out=/dump/dir --gzip
+   mongodump --host=HOST --port=PORT --username=USER --authenticationDatabase=admin \
+     --config=/tmp/bbs-mongo-XXXX.yaml --db=DATABASE --out=/dump/dir --gzip EXTRA_OPTIONS
    ```
+   The password is in the temporary config file, not on the command line. See [Passwords](#passwords).
 3. One directory per database is created (e.g., `/dump/dir/myapp/`)
 4. Borg backs up the dump directory
 5. After backup completes, dump files are cleaned up (if enabled)
@@ -243,10 +256,10 @@ When a backup job runs with a MongoDB plugin attached:
 The restore process:
 - Extracts the requested database directories from the Borg archive
 - **Safety backup (Replace mode):** Before dropping and restoring, the current database is dumped to `dump_dir/_pre_restore/dbname/` so you can recover if the restore goes wrong
-- Restores using `mongorestore`:
+- Restores using `mongorestore`, with the password passed the same way as for backups:
   ```bash
-  mongorestore --host=HOST --port=PORT --username=USER --password=PASS \
-    --authenticationDatabase=admin --db=DATABASE --drop --gzip /dump/dir/DATABASE
+  mongorestore --host=HOST --port=PORT --username=USER --authenticationDatabase=admin \
+    --config=/tmp/bbs-mongo-XXXX.yaml --db=DATABASE --drop --gzip /dump/dir/DATABASE
   ```
 
 ### MongoDB User Setup
@@ -277,8 +290,43 @@ Authentication is optional. If your MongoDB instance does not require auth, leav
 ### Prerequisites
 
 The following must be installed on the client machine:
-- `mongodump` and `mongorestore` (part of [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/))
+- `mongodump` and `mongorestore` (part of [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/)); version 100.3 or newer keeps the password off the command line
 - `mongosh` or `mongo` shell (for database discovery and connectivity testing)
+
+## Option, Directory and Password Rules
+
+The dump tools run as root on the client, so BBS limits what a plugin configuration can make them do (BBS 2.98.4 and later). The server checks the Extra Options and Dump Directory rules when a configuration is saved, on the web and over the API, and the agent checks all of them again before each dump. A configuration saved before the rules existed that breaks one fails at backup time with the same message.
+
+### Extra Options
+
+Options that make the dump tool write or load a file of its choosing are refused in the Extra Options field:
+
+| Tool | Refused long options | Refused short options |
+|------|----------------------|-----------------------|
+| mysqldump | `--result-file`, `--tab`, `--log-error`, `--debug`, `--plugin-dir`, `--default-auth`, `--defaults-file`, `--defaults-extra-file`, `--defaults-group-suffix`, `--character-sets-dir`, `--load-data-local-dir` | `-r`, `-T`, `-#` |
+| pg_dump | `--file` | `-f` |
+| mongodump | `--out`, `--archive`, `--config` | `-o` |
+
+mysqldump accepts abbreviations of long options, so abbreviations such as `--result` are refused too. A short option group that contains one of the refused letters is refused as a whole; write other options in their long form. Other options, such as `--single-transaction`, `--no-owner` or `--oplog`, are allowed.
+
+### Dump Directory Rules
+
+- The dump directory must be an absolute path, such as `/home/bbs/mysql`.
+- It can't be a system directory. Anything under `/etc`, `/usr`, `/bin`, `/sbin`, `/lib`, `/boot`, `/dev`, `/proc`, `/sys` or `/snap` is refused, and so are `/`, `/root`, `/var`, `/home`, `/tmp`, `/opt` and `/srv` themselves. Use a subfolder such as `/home/bbs/mysql` or `/var/backups/mysql`.
+
+With **Delete dumps after backup completes** on, the agent deletes every `.sql` and `.sql.gz` file in the MySQL or PostgreSQL dump directory after each successful backup, not only the files it wrote. Give each configuration its own directory that holds nothing else. For MongoDB, the agent removes the folder of each database it dumped.
+
+### Database Names
+
+The agent refuses to dump a database whose name starts with `-`, contains `/` or `\`, or is `.` or `..`. This applies to names typed in the Databases field and to names found when using `*`.
+
+### Passwords
+
+Database passwords are stored encrypted in BBS and sent to the agent with each job. The agent keeps them out of the process list, where other local users could read them:
+
+- **MySQL**: the password goes in a private temporary option file passed with `--defaults-extra-file`, never on the command line. The file is deleted when the dump or restore ends.
+- **PostgreSQL**: the password goes in the `PGPASSWORD` environment variable.
+- **MongoDB** (BBS 2.98.6 and later): mongodump and mongorestore read the password from a private temporary config file passed with `--config`. This needs MongoDB Database Tools 100.3 or newer. `mongosh` gets it from its environment when listing databases. Older Database Tools and the legacy `mongo` shell can't read it that way, so with those the password is still passed on the command line. Upgrade them to keep it out of the process list.
 
 ## Testing Plugin Configurations
 
@@ -310,7 +358,7 @@ Common test failure reasons:
   ```
 - Use `--single-transaction` for InnoDB tables (automatically included)
 - Ensure the dump directory has sufficient space (estimate database size)
-- Consider backing up `all` databases to capture mysql.user and system tables
+- Consider backing up all databases (`*`) to capture mysql.user and system tables
 
 ### For PostgreSQL Backups
 
@@ -320,7 +368,7 @@ Common test failure reasons:
   GRANT CONNECT ON DATABASE your_db TO backup;
   GRANT SELECT ON ALL TABLES IN SCHEMA public TO backup;
   ```
-- The custom format (`-Fc`) provides compression and selective restore capabilities
+- Dumps are plain SQL, gzip-compressed by default, and BBS restores them with `psql`. Don't add `-Fc` or another non-plain format to Extra Options, or the restore can't import the file
 - Ensure `pg_dump` and `pg_restore` are installed on the client machine
 
 ### For MongoDB Backups
@@ -335,7 +383,7 @@ Common test failure reasons:
 ### General Best Practices
 
 - **Named Configurations**: Create reusable named configs for each database server. Share configs across multiple backup plans.
-- **Dump Directory**: Use a dedicated directory outside web roots (e.g., `/var/backups/mysql`, not `/var/www/dumps`)
+- **Dump Directory**: Use a dedicated directory outside web roots that holds nothing else (e.g., `/var/backups/mysql`, not `/var/www/dumps`). See [Dump Directory Rules](#dump-directory-rules)
 - **Encryption**: BBS encrypts all database passwords using the APP_KEY
 - **Test Regularly**: Run test jobs after changing credentials or database structure
 - **Monitor Space**: Database dumps can be large. Monitor disk space on both client and backup storage.
@@ -373,6 +421,15 @@ Common test failure reasons:
 | Connection refused | Check host/port, ensure MongoDB is running, verify firewall rules |
 | No databases found | Check that the user has `listDatabases` privilege |
 | IPv6 connection issues | Use `127.0.0.1` instead of `localhost` |
+
+### Configuration Refused
+
+| Problem | Solution |
+|---------|----------|
+| "Extra options: ... is not allowed" | Remove the option. See [Extra Options](#extra-options) |
+| "Dump directory must be an absolute path" | Use a full path starting with `/` |
+| "Dump directory cannot be a system directory" | Use a dedicated subfolder. See [Dump Directory Rules](#dump-directory-rules) |
+| "Refusing to dump database with unsafe name" | Rename the database, or exclude it with Exclude Databases |
 
 ### Restore Issues
 

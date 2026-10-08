@@ -88,6 +88,11 @@ For each running job:
 - Transfer speed
 - Bandwidth limit (if configured)
 
+**For Archive Delete Jobs**:
+- Shows borg's own progress while the delete runs, for example `Decrementing references 42%`, then the cache steps that follow
+- On slow storage this phase can take a long time; the percentage shows how far it has got
+- See [archive_delete](#archive_delete) below for what the activity log shows
+
 ## Recently Completed Section
 
 Displays the 25 most recently finished jobs (completed, failed, or cancelled).
@@ -112,19 +117,23 @@ Displays the 25 most recently finished jobs (completed, failed, or cancelled).
 
 ### Job Type Icons
 
-| Icon | Job Type | Description |
-|------|----------|-------------|
-| 📦 | backup | Regular borg create backup |
-| ✂️ | prune | Prune old archives based on retention policy |
-| 🗜️ | compact | Compact repository (reclaim space) |
-| 📥 | restore | Restore files from archive |
-| 🗄️ | restore_mysql | Restore MySQL database |
-| 🗄️ | restore_pg | Restore PostgreSQL database |
-| ✅ | check | Repository integrity check |
-| ⬆️ | update_borg | Update borg binary on agent |
-| ⬆️ | update_agent | Update bbs-agent script |
-| 🧪 | plugin_test | Test plugin configuration |
-| ☁️ | s3_sync | Sync repository to S3 |
+Job types appear by name in the web interface: on the Queue page, the job page, the dashboard, the activity log, and in notifications and emails. The API still returns the internal type (the Job Type column below).
+
+| Icon | Job Type | Shown As | Description |
+|------|----------|----------|-------------|
+| 📦 | backup | Backup | Regular borg create backup |
+| 📦 | backup_dry_run | Dry run | Test of a plan with `borg create --dry-run`; nothing is written (see [[Backup-Plans]] → Dry Runs) |
+| ✂️ | prune | Prune | Prune old archives based on retention policy |
+| 🗜️ | compact | Compact | Compact repository (reclaim space) |
+| 📥 | restore | Restore | Restore files from archive |
+| 🗄️ | restore_mysql | MySQL restore | Restore MySQL database |
+| 🗄️ | restore_pg | PostgreSQL restore | Restore PostgreSQL database |
+| ✅ | check | Check | Repository integrity check |
+| 🗑️ | archive_delete | Archive delete | Delete one archive from a repository |
+| ⬆️ | update_borg | Borg update | Update borg binary on agent |
+| ⬆️ | update_agent | Agent update | Update bbs-agent script |
+| 🧪 | plugin_test | Plugin test | Test plugin configuration |
+| ☁️ | s3_sync | Offsite sync | Sync repository to offsite storage |
 
 ## Job Detail Page
 
@@ -180,6 +189,9 @@ For failed jobs, a dedicated error section shows:
 - Exit code
 - Stack trace (if applicable)
 - Suggested solutions based on error type
+
+#### Dry Run Results (dry run jobs only)
+A dry run's job page has a **Dry Run Results** card: how many items would be backed up and their size, how many were excluded, the first 200 paths of each, and a **Download full list** button while the list is kept (one day). See [[Backup-Plans]] → Dry Runs.
 
 #### 6. Job Actions
 Available actions depend on job state:
@@ -361,6 +373,39 @@ Available actions depend on job state:
 
 ---
 
+### archive_delete
+**What It Does**: Deletes one archive (recovery point) from a repository with `borg delete`. It runs on the BBS server, not on the agent.
+
+**Typical Duration**: Seconds to hours. Borg has to decrement the reference count of every chunk the archive uses, which is slow on large archives and slow storage.
+
+**Progress**: The job page and the Queue page show borg's progress, for example `Decrementing references 42%`, then the cache steps that follow. Warnings borg prints go to the activity log as they happen. When the delete finishes, the activity log has one line with what was removed:
+
+```
+Deleted data: 1.20 GB original, 812.40 MB compressed, 96.12 MB deduplicated (freed on disk by the next compact)
+```
+
+The deduplicated figure is the space the delete releases. Borg only frees it on disk when the repository is next compacted.
+
+**Common Failures**:
+- Archive no longer exists (deleted or pruned since the job was queued)
+
+**Triggered By**: Manual (trash button on an archive row on the repository detail page, then **Delete Archive**). A failed archive delete can be retried from its job page.
+
+**Refused On**: Locked archives and read-only repository copies (see [[Repositories]])
+
+---
+
+### backup_dry_run
+**What It Does**: Runs a plan's `borg create` with `--dry-run` to show what would be backed up. Nothing is written to the repository and no plugins run.
+
+**Typical Duration**: Usually shorter than a backup, since borg walks the files but reads no file contents
+
+**Success Criteria**: The job page shows a **Dry Run Results** card with counts, the size of what would be backed up, sample paths and (agent 2.98.6 and later) a full list to download
+
+**Triggered By**: Manual (**Dry Run** in a plan's menu). See [[Backup-Plans]] → Dry Runs.
+
+---
+
 ## Job Actions
 
 ### Cancelling a Job
@@ -468,6 +513,8 @@ BBS sends notifications for critical job events:
 - **Backup Failed**: Red notification when backup job fails
 - **Agent Offline**: Agent hasn't polled in 3x interval
 - **Storage Low**: Repository approaching disk space limit
+
+Notifications, emails and the activity log name the job type in words, for example "Offsite sync" or "Archive delete".
 
 See [[Notifications]] for configuring email alerts and notification preferences.
 
