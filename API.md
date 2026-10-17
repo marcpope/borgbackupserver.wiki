@@ -640,6 +640,28 @@ POST /api/v1/clients/{id}/plans
 }
 ```
 
+**From a backup template:** send `template_id` and the template fills `directories`, `excludes` and `advanced_options`. Any of those you also send override the template's value, so `"excludes": ""` clears the template's excludes. Template IDs come from `GET /api/v1/backup-templates`. An unknown `template_id` returns `404`.
+
+```json
+{
+  "name": "daily-full",
+  "repository_id": 15,
+  "template_id": 3,
+  "plugins": [{"plugin_config_id": 5}]
+}
+```
+
+The response echoes `directories`, `excludes`, `advanced_options` and `template_id`, so you can see what the plan got.
+
+**Other fields:**
+| Field | Description | Default |
+|-------|-------------|---------|
+| `template_id` | Backup template to fill directories, excludes and advanced options from | - |
+| `stream_db_dumps` | Stream MySQL/PostgreSQL dumps straight into the archive instead of writing them to the client's disk first (agent 2.99.0 or newer, not on Windows) | `false` |
+| `snapshot` | Back up from a filesystem snapshot. `422` if the client has no snapshot-capable volume | `false` |
+| `priority` | `normal`, `low` or `idle` | `normal` |
+| `timezone` | IANA zone the run times are in, for example `Europe/Berlin` | the client profile's zone, else UTC |
+
 **Schedule fields:**
 | Field | Description | Default |
 |-------|-------------|---------|
