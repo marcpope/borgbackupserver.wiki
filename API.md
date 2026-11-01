@@ -1042,11 +1042,14 @@ Register a new local storage path that BBS can place repositories on. The path m
 {
   "label": "Secondary Disk",
   "path": "/mnt/extra",
-  "is_default": false
+  "is_default": false,
+  "max_concurrent": 1
 }
 ```
 
 `is_default: true` demotes any other existing default. `is_default` defaults to false when omitted.
+
+`max_concurrent` (optional) caps how many jobs touch this location at once: backups, restores, prunes, checks, catalog rebuilds and offsite syncs of the repositories stored there, plus offsite syncs whose destination is this location. `1` keeps a spinning disk sequential. `null`, `0` or omitted means only the global **Max Concurrent Jobs** setting applies, and the value can never be higher than that setting.
 
 **Response (201):**
 ```json
@@ -1054,6 +1057,7 @@ Register a new local storage path that BBS can place repositories on. The path m
   "id": 2,
   "label": "Secondary Disk",
   "path": "/mnt/extra",
+  "max_concurrent": 1,
   "is_default": false
 }
 ```
@@ -1061,6 +1065,7 @@ Register a new local storage path that BBS can place repositories on. The path m
 **Errors:**
 - 400 — `label` and `path` required, path must be absolute, path must exist as a directory
 - 409 — a storage location already exists at that path
+- 422 — `max_concurrent` is not a number or is above the global Max Concurrent Jobs setting
 
 #### Update Local Storage Location
 ```
@@ -1069,19 +1074,23 @@ PUT /api/v1/storage/{id}
 
 Rename a location or make it the default. **The `path` is not editable** — repositories are stored under it, so relocating one is a filesystem operation, not a settings change. Sending a different `path` is rejected rather than ignored.
 
-**Request:** (both fields optional, at least one required)
+**Request:** (all fields optional, at least one required)
 ```json
 {
   "label": "Main Array",
-  "is_default": true
+  "is_default": true,
+  "capacity_bytes": null,
+  "max_concurrent": 1
 }
 ```
 
-`is_default: true` demotes any other default. Refreshes `/etc/bbs/allowed-storage-paths`.
+`is_default: true` demotes any other default. `capacity_bytes` states a capacity for a mount `df` can't measure; `null` or `0` returns it to being measured. `max_concurrent` is the per-location job limit described under create; `null` or `0` clears it. Refreshes `/etc/bbs/allowed-storage-paths`.
+
+**Response:** the location, as in the list, with `capacity_bytes` and `max_concurrent`.
 
 **Errors:**
 - 404 — no such location
-- 422 — `path` differs from the stored one, `label` is empty, nothing to update, or an attempt to unset the default (make another location the default instead)
+- 422 — `path` differs from the stored one, `label` is empty, nothing to update, an attempt to unset the default (make another location the default instead), or `max_concurrent` above the global Max Concurrent Jobs setting
 
 #### Delete Local Storage Location
 ```
@@ -1121,9 +1130,12 @@ Manage the remote SSH hosts that repositories can be stored on — BorgBase, Het
   "remote_base_path": "./",
   "ssh_private_key": "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
   "borg_remote_path": null,
-  "append_repo_name": true
+  "append_repo_name": true,
+  "max_concurrent": 2
 }
 ```
+
+`max_concurrent` (optional) caps how many jobs touch this host at once, the same rule as for a local location: `null`, `0` or omitted means only the global **Max Concurrent Jobs** applies, and it can't be higher than that setting. Send it on `PUT` to change it; `null` clears it.
 
 `provider` is one of `borgbase`, `hetzner`, `rsync.net`, or omitted for a plain SSH host. A `*.repo.borgbase.com` hostname is always treated as `borgbase`, since the quota lookup depends on it.
 
@@ -1141,6 +1153,7 @@ Manage the remote SSH hosts that repositories can be stored on — BorgBase, Het
   "remote_base_path": "./",
   "borg_remote_path": null,
   "append_repo_name": true,
+  "max_concurrent": 2,
   "ssh_private_key_set": true,
   "disk_total_bytes": 1099511627776,
   "disk_used_bytes": 33181138944,
@@ -1157,7 +1170,7 @@ Disk figures come from the scheduler's 15-minute poll. BorgBase reports through 
 **Errors:**
 - 404 — no such config
 - 409 — repositories still use this host; the response includes a `repositories` array of their names
-- 422 — missing `name` / `remote_host` / `remote_user` / `ssh_private_key`, an unrecognised `provider`, or nothing to update
+- 422 — missing `name` / `remote_host` / `remote_user` / `ssh_private_key`, an unrecognised `provider`, `max_concurrent` above the global Max Concurrent Jobs, or nothing to update
 
 #### Test a Remote SSH Target
 ```
