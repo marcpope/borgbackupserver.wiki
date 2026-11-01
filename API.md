@@ -104,11 +104,12 @@ POST /api/v1/clients
 ```json
 {
   "name": "web-server-01",
-  "location": "Frankfurt DC, rack 4"
+  "location": "Frankfurt DC, rack 4",
+  "client_profile_id": 2
 }
 ```
 
-`location` is optional, 100 characters at most (`422` otherwise). Creating a client over the API needs an admin token.
+`location` is optional, 100 characters at most (`422` otherwise). `client_profile_id` is optional and puts the client in that [client profile](#client-profiles); left out, the client gets the default profile, as in the web form. An unknown ID returns `422`. Releases up to 2.99.7 ignore `client_profile_id` and leave the client without a profile. Creating a client over the API needs an admin token.
 
 **Response (201):**
 ```json
@@ -116,6 +117,7 @@ POST /api/v1/clients
   "id": 42,
   "name": "web-server-01",
   "location": "Frankfurt DC, rack 4",
+  "client_profile_id": 2,
   "api_key": "a5b8c9d0e1f2...",
   "status": "setup",
   "install_command": "curl -s https://your-server/get-agent | sudo bash -s -- --server https://your-server --key a5b8c9d0e1f2..."
@@ -653,6 +655,8 @@ POST /api/v1/clients/{id}/plans
 
 The response echoes `directories`, `excludes`, `advanced_options` and `template_id`, so you can see what the plan got.
 
+**Defaults from the client profile:** anything the request leaves out comes from the client's [profile](#client-profiles), the same values the web form prefills: the profile's template (for `directories`, `excludes` and `advanced_options`, unless you send `template_id`), its schedule (`frequency`, `times`, `day_of_week`, `day_of_month`, timezone) and its retention (`prune_*`). Values you send always win. Releases up to 2.99.7 only take the timezone from the profile and use the fixed defaults in the tables below for the rest.
+
 **Other fields:**
 | Field | Description | Default |
 |-------|-------------|---------|
@@ -665,18 +669,18 @@ The response echoes `directories`, `excludes`, `advanced_options` and `template_
 **Schedule fields:**
 | Field | Description | Default |
 |-------|-------------|---------|
-| `frequency` | `hourly`, `daily`, `weekly`, `monthly`, `manual` | `daily` |
-| `times` | Time(s) to run, comma-separated (e.g. `02:00,14:00`) | `02:00` |
-| `days_of_week` | List of days 0-6 (Sun-Sat) for `weekly`, for example `[1,2,3,4,5]` | - |
-| `day_of_week` | One day 0-6 (Sun-Sat) for `weekly`. Older form of `days_of_week`; when both are sent, `days_of_week` wins | - |
-| `day_of_month` | 1-31 or `last`, required for `monthly` | - |
+| `frequency` | `hourly`, `daily`, `weekly`, `monthly`, `manual` | profile's, else `daily` |
+| `times` | Time(s) to run, comma-separated (e.g. `02:00,14:00`) | profile's, else `02:00` |
+| `days_of_week` | List of days 0-6 (Sun-Sat) for `weekly`, for example `[1,2,3,4,5]` | profile's day |
+| `day_of_week` | One day 0-6 (Sun-Sat) for `weekly`. Older form of `days_of_week`; when both are sent, `days_of_week` wins | profile's day |
+| `day_of_month` | 1-31 or `last`, required for `monthly` | profile's |
 
 A weekly plan runs at the same time(s) on each of its days. Plan payloads (`GET /api/v1/clients/{id}/plans`, the `plans` array of `GET /api/v1/clients/{id}`, and `GET /api/v1/schedules`) return `days_of_week` as a sorted list of ints, and `day_of_week` as the first of those days so older callers keep working. Read `days_of_week` when it is present.
 
 The repository must belong to the client and must not be a read-only copy (`409`, see [Read-only Repository Copies](#read-only-repository-copies)).
 
-**Prune retention fields:**
-| Field | Default |
+**Prune retention fields:** each defaults to the client profile's value. The fallbacks below apply only when no profile exists.
+| Field | Fallback |
 |-------|---------|
 | `prune_minutes` | 0 |
 | `prune_hours` | 0 |
@@ -2336,7 +2340,7 @@ A profile is a named kind of machine — Laptops, DB Servers, Registers — carr
 
 `GET` on a single profile returns the same `apply_impact`, so the numbers can be shown before the user commits. Every apply is written to the server log. There is no undo.
 
-Clients carry `client_profile_id` and `client_profile_name` in `GET /api/v1/clients` and `GET /api/v1/clients/{id}`, and `PUT /api/v1/clients/{id}` accepts `client_profile_id` to move one.
+Clients carry `client_profile_id` and `client_profile_name` in `GET /api/v1/clients` and `GET /api/v1/clients/{id}`, `POST /api/v1/clients` accepts `client_profile_id` to create one in a profile, and `PUT /api/v1/clients/{id}` accepts it to move one. New plans start from the client's profile (see [Create Plan](#create-plan)).
 
 ---
 
