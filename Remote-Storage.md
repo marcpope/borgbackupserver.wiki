@@ -126,7 +126,8 @@ Only admins can place a repository on a Remote SSH host, whether creating it or 
 2. Open the host's menu (three-dot button) and click **Edit**
 3. Update the fields as needed. The [field rules](#field-rules) apply.
 4. Leave the SSH Private Key field blank to keep the existing key
-5. Click **Save Changes**
+5. **Max Concurrent Jobs** limits how many jobs touch this host at once (blank uses the global limit; see [[Storage-Setup]])
+6. Click **Save Changes**
 
 ### Deleting a Host
 

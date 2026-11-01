@@ -104,6 +104,8 @@ Core system configuration options.
 - Each agent runs one job at a time (jobs don't stack on the same agent)
 - Higher limits increase server load (CPU, RAM, network, disk I/O)
 
+**Per-storage limits**: a local storage location, remote SSH host or S3 destination can set a lower limit of its own on the Storage page (see [[Storage-Setup]]). It can never be higher than this setting; raise this first.
+
 ---
 
 ### Max Concurrent Offsite Syncs

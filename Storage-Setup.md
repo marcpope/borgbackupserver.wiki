@@ -51,8 +51,18 @@ Navigate to **Storage** in the sidebar (admin only). This page shows:
 
 1. Click the three-dot menu on a location card
 2. Click **Edit**
-3. Modify the label, path, or default setting
+3. Modify the label, capacity, max concurrent jobs, or default setting
 4. Click **Save**
+
+### Max Concurrent Jobs per Location
+
+Each location can limit how many jobs touch it at once. Backups, restores, prunes, checks, catalog rebuilds and offsite syncs of the repositories stored there all count, as does an offsite sync whose destination is that location. Jobs over the limit wait in the queue while jobs for other storage carry on.
+
+- Blank (the default) uses only the global **Max Concurrent Jobs** setting
+- `1` keeps a spinning disk sequential: no two jobs seek against each other
+- The limit can never be higher than **Max Concurrent Jobs** in Settings; raise that first
+
+Remote SSH hosts have the same field in their edit form. S3 destinations have it on the plugin configuration (client's Plugins tab); SSH and local-disk destinations use the host's or location's limit.
 
 > **Note**: You cannot change the path of a location that has repositories. Delete or move the repositories first.
 
