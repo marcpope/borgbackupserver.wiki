@@ -125,6 +125,12 @@ docker run ... --log-opt max-size=10m --log-opt max-file=3 marcpope/borgbackupse
 
 ClickHouse's internal warnings (catalog engine) are emitted to the container's stdout/stderr by design — they're captured by Docker's log driver above. There are no separate ClickHouse log files inside the container to manage.
 
+## Stopping and Restarting
+
+`docker stop` (or `docker compose down`) shuts the services down in order: Apache first, then MariaDB with a full flush, then ClickHouse. The shipped `docker-compose.yml` sets `stop_grace_period: 90s` so Docker doesn't cut that short; with `docker run`, pass `--stop-timeout 90`.
+
+If Apache, sshd, cron or MariaDB exits on its own, the container stops with a non-zero status and the `restart: unless-stopped` policy starts it again, rather than leaving a container that looks up while backups fail. `docker ps` also shows a health column: the check confirms the web server, sshd and MariaDB all answer.
+
 ## Ports
 
 BBS needs two ports: **HTTP** for the web UI and API, and **SSH** for borg backup data transfer. Both are controlled by variables in your `.env` file:
