@@ -341,6 +341,8 @@ BorgBase is a managed borg repository hosting service.
    - Remote Borg Path: _(leave blank)_
 4. **Test Connection**: Should show the borg version
 
+**BorgBase accounts and the plan size.** When you link a BorgBase account by API token (Storage → BorgBase), BBS reads the repository list and usage through the BorgBase API. BorgBase API tokens can no longer read the account's plan, so BBS does not know the plan's size or repository limit on its own. Open the account, click **Edit** and enter your plan's storage in **Plan size** to get a percentage on the usage bars; leave it blank to show usage without one.
+
 ### Hetzner Storage Box
 
 Hetzner Storage Boxes support borg over SSH on port 23.
