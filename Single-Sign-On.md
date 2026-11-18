@@ -16,6 +16,9 @@ Any OIDC-compliant identity provider works, including:
 - Auth0
 - Authelia
 - Cloudflare Access
+- Kanidm
+
+ID tokens signed with RS256, RS384, RS512, PS256, PS512, HS256, HS384, HS512 or ES256 are accepted. ES256 support, which providers such as Kanidm rely on, arrived after version 2.102.0.
 
 ## Setup
 
@@ -165,6 +168,14 @@ On the user edit page, SSO users show an "SSO (OIDC)" badge instead of a passwor
 2. Set authorized redirect URI to `https://your-bbs-server/login/oidc/callback`
 3. Provider URL: `https://accounts.google.com`
 
+### Kanidm
+
+1. Create an OAuth2 client with `kanidm system oauth2 create` and add the redirect URL `https://your-bbs-server/login/oidc/callback`
+2. Add scope map granting `openid`, `email` and `profile`
+3. Provider URL: `https://kanidm.example.com/oauth2/openid/your-client`
+
+Kanidm signs ID tokens with ES256, which BBS versions up to 2.102.0 rejected with "No support for signature type: ES256". Update BBS if you see that error.
+
 ## Troubleshooting
 
 | Problem | Solution |
@@ -172,6 +183,7 @@ On the user edit page, SSO users show an "SSO (OIDC)" badge instead of a passwor
 | SSO button doesn't appear | Verify OIDC is enabled and Provider URL, Client ID are filled in (Settings > Authentication) |
 | "SSO needs this server's address" | Set **Server Host / IP** in Settings > General, or **Redirect URL Override** in Settings > Authentication. See [Callback Address](#callback-address). |
 | Provider rejects the redirect URI | The URL BBS sends comes from Server Host, Redirect URL Override or `APP_URL`, not from the address in your browser. Make the one BBS uses match the URL registered in the IdP. |
+| "No support for signature type: ES256" | The provider signs with ES256. Update BBS to a version newer than 2.102.0. |
 | "SSO error" after clicking button | Check Provider URL is correct and accessible from the BBS server |
 | "OIDC provider did not return an email" | Ensure the `email` scope is included and the user has an email set in the IdP |
 | "No account found with this email" | New-user policy is set to "deny" — create the user in BBS first with the matching email |
