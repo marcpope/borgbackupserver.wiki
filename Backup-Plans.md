@@ -140,10 +140,14 @@ With this option on, the agent takes a snapshot of every volume that holds one o
 | Volume type | How the snapshot is taken | Requirement |
 |---|---|---|
 | LVM logical volume | `lvcreate -s`, mounted read-only | Free space in the volume group: 10% of the volume, at least 512 MB, capped by what the group has free |
-| btrfs subvolume | read-only subvolume snapshot | `btrfs` tools installed |
+| btrfs subvolume | read-only subvolume snapshot | `btrfs` tools installed; the subvolume mounted read-write |
 | ZFS dataset | `zfs snapshot`, read through `.zfs/snapshot` | `zfs` tools installed |
 
 The agent reports what its host can snapshot with its system information, on registration and every hour after that. On a client that can, the header shows a **Snapshots: LVM** badge (or BTRFS, ZFS, or several) and the checkbox in the plan editor is enabled. On a client that cannot, the checkbox is disabled and its tooltip says why, for example "LVM volume group vg0 has no free space for a snapshot". Agents older than 2.95.0 have not reported, so the checkbox stays disabled until the agent updates.
+
+Subvolumes nested inside a snapshotted volume, without a mount of their own, get their own snapshot too (agent 2.102.1 or newer). A btrfs snapshot shows nested subvolumes as empty directories, so older agents backed up nothing from them. With `--one-file-system` in the plan's options they are left out, as borg leaves them out of a live backup.
+
+For the Docker agent, see [[Docker Agent Setup#backing-up-from-a-snapshot]].
 
 **Checking an LVM host**
 

@@ -72,6 +72,31 @@ Mount the host paths you want to back up at **the same path inside the container
 
 **Path scope = mount scope.** The agent can only see what's mounted in. If you only want it to back up `/srv/shares`, only mount `/srv/shares`. No additional configuration is needed to restrict scope.
 
+## Backing up from a snapshot
+
+*Agent 2.102.1 or newer.*
+
+The Docker agent can take btrfs snapshots for plans with **Back up from a snapshot** on. LVM and ZFS snapshots need the host's devices and tools and are not available in the container. Three things have to be in place:
+
+- The volume is a btrfs **subvolume**, mounted into the container **read-write**. The agent writes the snapshot inside it. A plain directory on btrfs, or a `:ro` mount, is backed up live instead.
+- The container may mount file systems, which Docker does not allow by default: add `SYS_ADMIN` and turn off Docker's AppArmor profile, or run the container privileged. `SYS_ADMIN` alone is not enough on hosts with AppArmor, which includes Ubuntu and Debian.
+- The paths are mirrored, as everywhere else on this page.
+
+```yaml
+services:
+  bbs-agent:
+    image: marcpope/borgbackupserver-agent:latest
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor=unconfined
+    volumes:
+      - bbs-agent-config:/etc/bbs-agent
+      - /srv/data:/srv/data        # a btrfs subvolume, read-write
+```
+
+If something is missing, the plan editor's snapshot checkbox stays disabled and its tooltip names the problem, for example "the container may not mount file systems".
+
 ## Restores
 
 Restores need write access. Either:

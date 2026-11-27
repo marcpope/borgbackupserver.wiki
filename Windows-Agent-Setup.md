@@ -273,7 +273,15 @@ Some Windows system files and directories are protected and cannot be backed up 
 - `C:\Users\<user>\NTUSER.DAT`
 - `C:\Users\<user>\AppData\Local\Microsoft\Windows\Notifications\`
 
-These permission warnings are normal and do not indicate a failed backup. The backup will complete successfully for all accessible files. You can add exclusion patterns in your backup plan to suppress these warnings.
+Access errors on these, and on other files nobody can grant access to (registry hives, `AppData`, compatibility folders such as `My Music`, `System Volume Information`, `$Recycle.Bin`), are expected and do not flag the job.
+
+Access errors anywhere else mean the archive is missing those files, so the job completes **with warnings** and its log lists each path (agent 2.102.1 or newer). The usual cause on file servers is a folder whose permissions leave out SYSTEM, which the agent runs as. Grant SYSTEM read access, for example:
+
+```powershell
+icacls "C:\Shared" /grant "*S-1-5-18:(OI)(CI)R" /T /C
+```
+
+Or exclude the folder in the backup plan if it should not be backed up.
 
 ### SSH Key Issues
 

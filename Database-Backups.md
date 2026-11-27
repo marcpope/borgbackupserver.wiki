@@ -223,7 +223,7 @@ Follow the same process as MySQL/PostgreSQL:
 
 1. Create or edit a backup plan
 2. Select your MongoDB configuration in the **Plugins** section
-3. The dump directory is automatically included in backup directories
+3. The dump directory is backed up with the plan; it does not need to be in the plan's directories. A plan can leave Directories empty and back up only the dumps: ticking the config fills the box with the dump directory
 4. Save the plan
 
 ### How MongoDB Backups Work
