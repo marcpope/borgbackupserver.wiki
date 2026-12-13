@@ -345,6 +345,7 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 3600s;  # large restore downloads, see below
     }
 }
 ```
@@ -358,6 +359,12 @@ backups.example.com {
 ```
 
 Set `APP_URL=https://backups.example.com` in your `docker-compose.yml` so agents and the web UI use the correct URL.
+
+### Timeouts for large downloads
+
+**Download .tar.gz** on the Restore tab extracts the whole selection on the server before the first byte goes out, which can take many minutes for a large selection. nginx stops waiting after 60 seconds by default and the browser gets a 504. Raise `proxy_read_timeout` in the `location` block, as in the example above. With Nginx Proxy Manager, add the same line on the proxy host's **Advanced** tab.
+
+Cloudflare's proxy (the orange cloud) stops waiting after 100 seconds with error 524, and only Enterprise plans can raise that. Download large selections through an address that bypasses Cloudflare, or select less at a time.
 
 ### Real client IPs behind the proxy
 
