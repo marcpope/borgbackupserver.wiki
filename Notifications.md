@@ -6,7 +6,7 @@ BBS provides a comprehensive notification system to alert you of backup events, 
 
 ## Event Types
 
-BBS monitors your backup infrastructure and generates notifications for 12 event types, organized into 6 categories:
+BBS monitors your backup infrastructure and generates notifications for these event types, organized into 6 categories:
 
 ### Backups
 
@@ -47,6 +47,7 @@ BBS monitors your backup infrastructure and generates notifications for 12 event
 |-------|----------|-------------|
 | **Check Failed** | Critical | Repository integrity check failed |
 | **Compact Done** | Info | Repository compact completed |
+| **Repository Locked** | Critical | A client deleted backup data or replaced the repository key, or an admin locked the repository. See [[Repository Lock]] |
 
 ---
 
@@ -143,7 +144,7 @@ BBS can also send email alerts to all admin users when specific events occur. Th
 
 ### Email Notification Toggles
 
-All 12 event types can be individually enabled/disabled for email delivery:
+Event types can be individually enabled/disabled for email delivery:
 
 | Event | Recommended |
 |-------|-------------|
@@ -157,6 +158,7 @@ All 12 event types can be individually enabled/disabled for email delivery:
 | Restore Failed | Yes |
 | Client Online | Optional |
 | Check Failed | Yes |
+| Repository Locked | Yes (critical) |
 | Compact Done | Optional |
 | S3 Sync Done | Optional |
 

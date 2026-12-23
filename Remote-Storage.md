@@ -214,13 +214,13 @@ SSH private keys are encrypted using AES-256-GCM before being stored in the data
 
 ## Append-Only Mode on Remote Hosts
 
-Append-only is the single most important defense against ransomware hitting your backups. It lets a client write *new* archives but forbids deleting or modifying existing ones. Even a fully compromised agent — stolen SSH key, ransomware, hostile insider — can add backups but cannot erase the ones already on disk.
+Append-only keeps backup data on disk when a client deletes it. borg accepts the delete and the archive disappears from `borg list`, but the data stays until the repository is compacted over a key without the restriction. Until then the delete can be rolled back, as described in the [borg documentation](https://borgbackup.readthedocs.io/en/stable/usage/notes.html#append-only-mode-forbid-compaction).
 
 ### How BBS handles it for local storage
 
-For repositories stored directly on the BBS server, append-only is enforced **automatically**. Every agent SSH key installed on BBS is registered with a forced command (`bbs-ssh-gate`) that execs `borg serve --append-only --restrict-to-path <tenant>`. The agent cannot bypass it — even if it tries to issue a `borg delete`, the server-side `borg serve` refuses.
+For repositories stored directly on the BBS server, append-only is enforced **automatically**. Every agent SSH key installed on BBS is registered with a forced command (`bbs-ssh-gate`) that execs `borg serve --append-only --restrict-to-path <tenant>`. The agent cannot bypass it.
 
-Prune and compact still work because they run from the BBS server itself, which holds a separately-privileged key path.
+Prune and compact run on the BBS server itself, without that restriction. Before each one BBS checks whether the client deleted anything, and locks the repository if it did. See [[Repository Lock]]. BBS can't make that check on a remote host.
 
 ### How to enable it on remote hosts
 
@@ -247,8 +247,8 @@ You can even mix modes by using different keys: one append-only key for BBS, and
    command="borg1 serve --append-only --restrict-to-path /data/home/<account>",restrict ssh-ed25519 AAAA… bbs-agent
    ```
    Note: rsync.net uses `borg1` (not `borg`) as the binary name — same as BBS's **Remote Borg Path** setting.
-4. Save. Next BBS backup will still work; any delete/prune attempt from the agent will be rejected by borg serve.
-5. Run prune/compact from BBS's own maintenance buttons — those use the server-side key path which BBS also forces through `borg serve`, but without `--append-only`, so cleanup still works.
+4. Save. Next BBS backup will still work; a delete from the agent no longer frees any data.
+5. Prune and compact from BBS use the same key, so they free no space any more. See [What to expect afterward](#what-to-expect-afterward).
 
 #### BorgBase
 
@@ -273,7 +273,7 @@ Hetzner exposes a standard `authorized_keys` file via SFTP. Their [borg access d
    ```
    Adjust the path to match the **Base Path** you configured in BBS (default: `./backups`, which resolves to `/home/backups` on the box).
 4. Upload it back: `put authorized_keys .ssh/authorized_keys`
-5. Your next BBS backup will still succeed; destructive commands are rejected.
+5. Your next BBS backup will still succeed; a delete no longer frees any data.
 
 #### Custom SSH server
 
@@ -287,27 +287,21 @@ This is the same pattern BBS itself uses internally — it's the canonical borg 
 
 ### What to expect afterward
 
-- **Backups**: keep working normally. The agent doesn't know or care that the server refuses deletes.
-- **Prune / compact (from BBS)**: will fail against the offsite repo if you forced `--append-only` on the *only* key BBS has. You have two choices:
-  - Accept that offsite retention is handled manually (log in with a full-access key when you need to clean up).
+- **Backups**: keep working normally. The agent doesn't know or care that the key is append-only.
+- **Prune / compact (from BBS)**: finish without an error, but free no space if you forced `--append-only` on the *only* key BBS has. Pruned archives disappear from the list and their data stays. You have two choices:
+  - Accept that offsite retention is handled manually (compact with a full-access key when you need to clean up). Look at the archive list first: that compact also makes any delete a client did permanent.
   - Keep two separate keys: one append-only key installed in BBS as the agent/backup path, and a separate full-access key used only for maintenance. BBS currently wires one key per remote host, so if you go the two-key route, the simpler option is to let retention happen on the BBS-local copy and treat the offsite copy as archival.
 - **Restores**: still work fine. Borg extract reads from the repo; nothing about append-only blocks reads.
 
 ### Verifying it's working
 
-After enabling append-only, try to delete an archive manually from a client machine:
+After the next backup, look at the repository on the remote host. In append-only mode borg writes each change to a file named `transactions` in the repository folder:
 
 ```
-borg delete ssh://user@host/./repo::test-archive
+tail -3 /path/to/repo/transactions
 ```
 
-You should see:
-
-```
-Remote: Cannot delete archives when --append-only is set
-```
-
-If the delete succeeds, the forced command isn't being applied — double-check the `authorized_keys` syntax (no line breaks, correct quoting around the command).
+The last line should have the time of that backup. If the file doesn't exist, the forced command isn't being applied — double-check the `authorized_keys` syntax (no line breaks, correct quoting around the command).
 
 ## Provider Setup Guides
 

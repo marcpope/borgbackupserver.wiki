@@ -118,7 +118,7 @@ Each client has a dedicated Unix user account on the BBS server (named `bbs-{age
 - Cannot execute shell commands or access other clients' data
 - Uses SSH key authentication (no password login)
 
-This security model ensures complete isolation between clients, even though they share the same physical server.
+This security model keeps clients apart from each other, even though they share the same physical server. If a client deletes backup data in its own repository, BBS locks that repository. See [[Repository Lock]].
 
 ## Monitoring Repositories
 
@@ -180,6 +180,8 @@ A copy gets its own borg repository ID, so it does not clash with the original i
 ---
 
 ## Recovery Point Locking
+
+*This protects a single archive. To stop everything on a repository, see [[Repository Lock]].*
 
 *Available in v2.64.0 and later.*
 

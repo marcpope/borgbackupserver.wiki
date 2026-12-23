@@ -2,7 +2,7 @@
 
 Borg Backup Server (BBS) is designed with a security-first architecture. This document describes how BBS protects your backup infrastructure, data, and credentials.
 
-## Immutable Backups (Append-Only)
+## Append-Only Backups
 
 ### BBS-hosted storage: enforced automatically
 
@@ -14,11 +14,11 @@ borg serve --append-only --restrict-to-path /var/bbs/home/{agent_id}
 
 Combined with the SSH `restrict` directive (no port forwarding, no PTY, no agent forwarding), this means:
 
-- **Agents can only create new backup archives** — they cannot delete, modify, or overwrite existing ones
+- **Agents can only add to a repository** — borg accepts a delete from an append-only client, but keeps the data on disk until the server compacts the repository
 - **Agents are restricted to their own directory** — they cannot access other clients' data
 - **No shell access** — agents cannot execute arbitrary commands on the server
 
-Even if a client machine is fully compromised, the attacker cannot delete or tamper with existing backups. Only the BBS server itself (via the web interface or scheduler) can prune old archives according to retention policies — it uses a separately-privileged key path that doesn't carry the append-only restriction.
+Pruning and compacting run on the BBS server. Before each one, BBS checks whether the client deleted anything (v2.102.5 and later). If it did, BBS locks the repository, cancels its jobs, closes the folder to the client and alerts the admins. An admin can then undo the deletes. See [[Repository Lock]] for how this works and its limits.
 
 ### Remote SSH hosts: you configure it on the provider
 
@@ -26,7 +26,7 @@ When a repository lives on a third-party SSH host (rsync.net, BorgBase, Hetzner 
 
 Every major borg-friendly provider supports this: BorgBase has an "Append-only" checkbox in the UI, rsync.net and Hetzner expose `authorized_keys` directly, and any custom SSH server can use the standard `command="borg serve --append-only …"` pattern.
 
-See [[Remote-Storage#append-only-mode-on-remote-hosts]] for step-by-step instructions per provider. **If you skip that step, a compromised agent can delete archives on the offsite repo** — the offsite repo is only as tamper-resistant as whatever restriction the provider's key enforces.
+See [[Remote-Storage#append-only-mode-on-remote-hosts]] for step-by-step instructions per provider. **If you skip that step, a compromised agent can delete archives on the offsite repo** — the offsite repo is only as tamper-resistant as whatever restriction the provider's key enforces. BBS does not check repositories on remote hosts for deletes.
 
 ## Zero Trust: Server Has No Access to Clients
 

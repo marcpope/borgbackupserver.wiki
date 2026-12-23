@@ -16,6 +16,7 @@
 * [[Windows Agent Setup]]
 * [[Docker Agent Setup]]
 * [[Repositories]]
+* [[Repository Lock]]
 * [[Storage Setup]]
 * [[Backup Plans]]
 * [[Restoring Files]]

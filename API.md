@@ -260,6 +260,28 @@ These calls return `409` when they target a read-only repository:
 
 The last three are refused when the request is made (BBS 2.98.6 and later), not when the job starts.
 
+#### Repository Lock
+
+*BBS 2.102.5 and later.* BBS locks a repository when a client deletes backup data in it, and an admin can lock one by hand. See [[Repository Lock]]. Repository payloads carry `locked` (bool), `locked_at` and `lock_reason` (both `null` when not locked).
+
+```
+POST /api/v1/clients/{id}/repositories/{repo_id}/lock
+POST /api/v1/clients/{id}/repositories/{repo_id}/undo-deletes
+POST /api/v1/clients/{id}/repositories/{repo_id}/unlock
+```
+
+These need an admin token. `lock` takes an optional `{"reason": "..."}`.
+
+```json
+{"status": "ok", "locked": true, "message": "..."}
+```
+
+`message` is sent by `undo-deletes` and `unlock`, not by `lock`.
+
+They return `409` with `error` when there is nothing to do: already locked, not locked, or nothing to undo.
+
+On a locked repository, triggering a plan, retrying a job, restores, maintenance, archive delete, and renaming or deleting the repository return `409` with `"reason": "repository_locked"`. The archive lock call returns `409` with `"result": "repository_locked"`.
+
 #### Create Repository (Local)
 ```
 POST /api/v1/clients/{id}/repositories
@@ -2253,7 +2275,8 @@ Returns all four sections at once.
     "email_on_missed_schedule": false,
     "apprise_urls": "", "apprise_on_backup_failed": true,
     "apprise_on_backup_warning": false, "apprise_on_agent_offline": true,
-    "apprise_on_storage_low": true, "apprise_on_missed_schedule": false
+    "apprise_on_storage_low": true, "apprise_on_missed_schedule": false,
+    "email_on_repo_locked": true, "apprise_on_repo_locked": true
   },
   "auth": {
     "oidc_enabled": false, "oidc_provider_url": "", "oidc_client_id": "",
@@ -2423,6 +2446,7 @@ Apprise notification targets — Discord, Slack, Telegram, ntfy and many others.
     "agent_online": "Client Online",
     "repo_check_failed": "Check Failed",
     "repo_compact_done": "Compact Done",
+    "repo_locked": "Repository Locked",
     "storage_low": "Storage Low",
     "certificate_expiring": "SSL Certificate Expiring",
     "s3_sync_failed": "Offsite Sync Failed",
